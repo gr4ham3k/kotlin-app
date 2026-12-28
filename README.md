@@ -64,7 +64,7 @@ Do testów przez Android Studio wygodniej użyć przycisku **Run** — Logcat je
 - **Brak pasującego klienta / package name** — w Firebase aplikacja Android musi mieć identyfikator `com.example.fitplan`.
 - **Błąd App Check lub odpowiedź 403** — dodaj świeży debug token z Logcat do listy tokenów debugowych w Firebase Console, a potem uruchom apkę ponownie.
 - **Brak połączenia** — sprawdź internet emulatora lub telefonu oraz czy AI Logic jest włączone dla projektu.
-- **Gemini Developer API jest przeciążone** — aplikacja automatycznie próbuje wtedy wygenerować plan modelem `gemini-3.5-flash-lite`. Jeśli oba modele są zajęte, odczekaj chwilę i spróbuj ponownie.
+- **Gemini jest przeciążone albo przekracza limit czasu** — aplikacja najpierw używa szybszego `gemini-3.5-flash-lite`, a przy przeciążeniu lub timeoutcie próbuje `gemini-3.8-flash`. Jeśli oba modele są zajęte, odczekaj chwilę i spróbuj ponownie.
 - **Limit żądań** — darmowa ścieżka ma limity zależne od aktualnych zasad i dostępności usługi.
 
 ## Co robi generator

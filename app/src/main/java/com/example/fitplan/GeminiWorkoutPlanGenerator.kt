@@ -31,15 +31,15 @@ internal class GeminiWorkoutPlanGenerator {
         )
     )
 
-    private val primaryModel = createModel("gemini-3.8-flash")
-    private val fallbackModel = createModel("gemini-3.5-flash-lite")
+    private val primaryModel = createModel("gemini-3.5-flash-lite")
+    private val fallbackModel = createModel("gemini-3.8-flash")
 
     private fun createModel(name: String) = backend.generativeModel(
         modelName = name,
         generationConfig = generationConfig {
             responseMimeType = "application/json"
             responseSchema = planSchema
-            maxOutputTokens = 1200
+            maxOutputTokens = 900
         },
     )
 
@@ -58,12 +58,13 @@ internal class GeminiWorkoutPlanGenerator {
         val response = try {
             primaryModel.generateContent(prompt)
         } catch (error: Exception) {
-            if (!error.isOverloadError()) throw error
+            if (!error.isTransientModelError()) throw error
             try {
                 fallbackModel.generateContent(prompt)
             } catch (fallbackError: Exception) {
+                if (!fallbackError.isTransientModelError()) throw fallbackError
                 throw IllegalStateException(
-                    "Gemini jest teraz przeciążony. Spróbuj ponownie za chwilę.",
+                    "Gemini nie zdążyło odpowiedzieć albo jest przeciążone. Spróbuj ponownie za chwilę.",
                     fallbackError,
                 )
             }
@@ -73,13 +74,14 @@ internal class GeminiWorkoutPlanGenerator {
         return parsePlan(text, description, goal, level, minutes)
     }
 
-    private fun Exception.isOverloadError(): Boolean {
+    private fun Exception.isTransientModelError(): Boolean {
         var current: Throwable? = this
         while (current != null) {
             val message = current.message.orEmpty().lowercase()
             if ("overload" in message || "resource exhausted" in message || "resource_exhausted" in message ||
                 "service unavailable" in message || "http 429" in message || "http 503" in message ||
-                "code: 429" in message || "code: 503" in message
+                "code: 429" in message || "code: 503" in message || "deadline" in message ||
+                "timeout" in message || "timed out" in message
             ) return true
             current = current.cause
         }
