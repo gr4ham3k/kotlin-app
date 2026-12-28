@@ -1,41 +1,85 @@
 # FitPlan
 
-FitPlan is a Polish Android workout-planning app built with Kotlin and Jetpack Compose. The workout planner uses Gemini through Firebase AI Logic and follows the supplied interface exports and the functional scope in `../praca.pdf`.
+FitPlan to aplikacja na Androida napisana w Kotlinie i Jetpack Compose. Generator planów korzysta z Gemini przez Firebase AI Logic. Plany treningowe zawierają ćwiczenia, serie, powtórzenia i odpoczynek.
 
-## Features
+## Jak uruchomić generator AI
 
-- Describe a workout and choose a goal, training level, and duration.
-- Generate a tailored workout plan with Gemini, including sets, reps, exercise tips, and rest durations.
-- Save the current plan in **Moje plany**.
-- Run a guided workout, mark sets complete, and use a rest countdown timer.
-- Save finished workouts locally and view activity history and basic statistics.
+Do pierwszego uruchomienia potrzebujesz projektu Firebase. Plik konfiguracyjny pobrany z Firebase dodasz lokalnie do projektu. Nie wklejaj do aplikacji klucza Gemini — Firebase AI Logic pośredniczy w połączeniu z modelem i korzysta z Firebase App Check.
 
-## Run
+### 1. Utwórz projekt Firebase i dodaj aplikację
 
-Open this directory in Android Studio and run the `app` configuration on an Android 8.0 (API 26) or newer device or emulator. The project uses the Gradle wrapper. Gemini requests require the one-time Firebase setup below.
+1. Otwórz [Firebase Console](https://console.firebase.google.com/) i zaloguj się na konto Google.
+2. Wybierz **Utwórz projekt** i przejdź przez konfigurację. Google Analytics nie jest potrzebny.
+3. Na stronie projektu wybierz **Dodaj aplikację** → **Android**.
+4. Jako nazwę pakietu wpisz dokładnie:
 
-## Connect Gemini
+   `com.example.fitplan`
 
-1. Create a Firebase project in the [Firebase Console](https://console.firebase.google.com/) and register an Android app with package name `com.example.fitplan`.
-2. In **AI Services → AI Logic**, choose **Get started** and select **Gemini Developer API**. It currently offers a no-cost getting-started path; quotas and terms can change.
-3. Download that Android app's `google-services.json` and place it at `app/google-services.json`. This file is intentionally ignored by Git.
-4. Run the debug app. Firebase App Check's debug provider prints a debug token in Android Studio Logcat. Register that token in Firebase Console under **App Check → Apps → Manage debug tokens**. Keep the token private and out of Git.
-5. Run **Generuj plan z AI**. The app sends the description, goal, level, and duration to Gemini through Firebase AI Logic. Gemini returns structured JSON; the app validates the exercise count, set count, and rest durations before showing the plan.
+5. Zarejestruj aplikację. SHA-1 nie jest potrzebny do samego generatora.
+6. Pobierz plik `google-services.json` i skopiuj go do katalogu `app` w projekcie. Pełna ścieżka powinna wyglądać tak:
 
-Firebase AI Logic keeps the Gemini Developer API key off the Android client and uses App Check to protect requests. For model details and current setup instructions, see the [Firebase AI Logic Android guide](https://firebase.google.com/docs/ai-logic/get-started?platform=android) and [model list](https://firebase.google.com/docs/ai-logic/models).
+   `FitPlan/app/google-services.json`
 
-## Data
+   Nie zmieniaj nazwy pliku. Jest wykluczony z Git.
 
-Plan preferences and workout history are stored in the app's private `SharedPreferences` storage. The current workout description is saved locally so it can be restored when the app is reopened. When generating a plan, the description and selected training parameters are also sent to Google's Gemini service for processing.
+### 2. Włącz Gemini w Firebase
 
-Workout history records a completion when the user reaches the final exercise and taps **Zakończ trening**. The prototype uses one active generated plan and a small set of built-in exercise templates.
+1. W Firebase Console otwórz **AI Services** → **AI Logic**.
+2. Wybierz **Get started**.
+3. Jako dostawcę wybierz **Gemini Developer API**. To najprostsza opcja na początek; Firebase opisuje ją jako dostępną bezpłatnie. Limity i warunki mogą się zmieniać.
+4. Dokończ konfigurację AI Logic. Firebase włączy też Firebase App Check.
 
-## Main implementation
+### 3. Uruchom aplikację i zarejestruj token testowy
 
-- `app/src/main/java/com/example/fitplan/MainActivity.kt` — Compose screens, navigation, loading/error states, timer, and local history persistence.
-- `app/src/main/java/com/example/fitplan/GeminiWorkoutPlanGenerator.kt` — Gemini request, structured response schema, and response validation.
-- `app/src/main/java/com/example/fitplan/ui/theme/` — app theme.
+1. Otwórz projekt `FitPlan` w Android Studio.
+2. Poczekaj na synchronizację Gradle.
+3. Uruchom wariant `app` na emulatorze albo telefonie z Androidem i internetem. Do emulatora zaloguj się do Sklepu Play, jeśli Firebase wymaga usług Google Play.
+4. Po pierwszym uruchomieniu otwórz w Android Studio okno **Logcat**.
+5. Wyszukaj tekst `DebugAppCheckProvider` albo `debug secret`. Aplikacja wypisze token testowy App Check.
+6. W Firebase Console otwórz **App Check** → **Apps**. Przy aplikacji FitPlan wybierz menu **⋮** → **Manage debug tokens** i dodaj token z Logcat.
+7. Zamknij i uruchom aplikację ponownie.
+8. Na ekranie głównym wpisz opis treningu, wybierz cel, poziom i czas, a potem naciśnij **Generuj plan z AI**.
 
-## Project scope notes
+Token debugowy traktuj jak sekret: nie dodawaj go do kodu ani repozytorium i nie używaj go w wersji produkcyjnej.
 
-The interface includes the home planner, generated plan, active workout, saved plans/history, and statistics. AI generation needs a Firebase project configuration and a registered App Check debug token before it can call Gemini.
+### Uruchomienie z terminala
+
+Po dodaniu `app/google-services.json` można zbudować aplikację poleceniem:
+
+```powershell
+.\gradlew.bat :app:assembleDebug
+```
+
+Gotowy plik APK znajdziesz tutaj:
+
+`app/build/outputs/apk/debug/app-debug.apk`
+
+Do testów przez Android Studio wygodniej użyć przycisku **Run** — Logcat jest wtedy dostępny od razu do skopiowania tokenu App Check.
+
+## Jeśli generator nie działa
+
+- **Komunikat o `google-services.json`** — sprawdź, czy plik jest w `app/google-services.json` i czy nazywa się dokładnie `google-services.json`.
+- **Brak pasującego klienta / package name** — w Firebase aplikacja Android musi mieć identyfikator `com.example.fitplan`.
+- **Błąd App Check lub odpowiedź 403** — dodaj świeży debug token z Logcat do listy tokenów debugowych w Firebase Console, a potem uruchom apkę ponownie.
+- **Brak połączenia** — sprawdź internet emulatora lub telefonu oraz czy AI Logic jest włączone dla projektu.
+- **Limit żądań** — darmowa ścieżka ma limity zależne od aktualnych zasad i dostępności usługi.
+
+## Co robi generator
+
+Aplikacja wysyła do Gemini opis treningu, wybrany cel, poziom i czas. Model zwraca plan po polsku jako JSON. Aplikacja sprawdza liczbę ćwiczeń, serii i długość przerw, a dopiero potem pokazuje wynik. Jeśli odpowiedź jest niepoprawna albo Firebase nie jest skonfigurowany, ekran wyświetla błąd zamiast udawać, że plan został wygenerowany.
+
+Firebase AI Logic nie umieszcza klucza Gemini w kodzie aplikacji. W czasie konfiguracji Firebase App Check generuje token testowy dla lokalnej aplikacji. Do publicznego wydania trzeba skonfigurować produkcyjnego dostawcę App Check.
+
+Opis żądania treningowego jest przesyłany do usługi Gemini w celu wygenerowania planu. Ostatni opis i historia ukończonych treningów są przechowywane lokalnie w prywatnym katalogu aplikacji.
+
+## Główne pliki
+
+- `app/src/main/java/com/example/fitplan/MainActivity.kt` — ekrany aplikacji, nawigacja, komunikaty, timer i historia.
+- `app/src/main/java/com/example/fitplan/GeminiWorkoutPlanGenerator.kt` — połączenie z Gemini, schemat odpowiedzi JSON i jej walidacja.
+- `app/build.gradle.kts` — biblioteki Firebase AI Logic i Firebase App Check.
+
+## Dokumentacja Firebase
+
+- [Konfiguracja Firebase AI Logic na Androidzie](https://firebase.google.com/docs/ai-logic/get-started?platform=android)
+- [Modele dostępne w Firebase AI Logic](https://firebase.google.com/docs/ai-logic/models)
+- [Firebase App Check](https://firebase.google.com/docs/app-check/android/debug-provider)
