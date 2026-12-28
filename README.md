@@ -22,6 +22,8 @@ Do pierwszego uruchomienia potrzebujesz projektu Firebase. Plik konfiguracyjny p
 
    Nie zmieniaj nazwy pliku. Jest wykluczony z Git.
 
+Jeśli Firebase prosi o SHA-256, uruchom `.\gradlew.bat :app:signingReport`. Skopiuj wiersz `SHA-256` z sekcji `Variant: debug` i dodaj go w Firebase Console: **Project settings** → **General** → aplikacja FitPlan → **SHA certificate fingerprints** → **Add fingerprint**. SHA-256 klucza debugowego dotyczy lokalnej wersji debug. Dla wersji release potrzebny jest odcisk certyfikatu, którym podpisujesz release.
+
 ### 2. Włącz Gemini w Firebase
 
 1. W Firebase Console otwórz **AI Services** → **AI Logic**.
@@ -68,7 +70,7 @@ Do testów przez Android Studio wygodniej użyć przycisku **Run** — Logcat je
 
 Aplikacja wysyła do Gemini opis treningu, wybrany cel, poziom i czas. Model zwraca plan po polsku jako JSON. Aplikacja sprawdza liczbę ćwiczeń, serii i długość przerw, a dopiero potem pokazuje wynik. Jeśli odpowiedź jest niepoprawna albo Firebase nie jest skonfigurowany, ekran wyświetla błąd zamiast udawać, że plan został wygenerowany.
 
-Firebase AI Logic nie umieszcza klucza Gemini w kodzie aplikacji. Wariant debug używa tokenu testowego App Check, a wariant release korzysta z Play Integrity. Przed użyciem wariantu release skonfiguruj Play Integrity w Firebase Console i Google Play Console.
+Firebase AI Logic nie umieszcza klucza Gemini w kodzie aplikacji. Wariant debug używa tokenu testowego App Check; ten token wystarcza do lokalnego testu i sam nie wymaga SHA-256. Wariant release korzysta z Play Integrity. Przed jego użyciem skonfiguruj Play Integrity w Firebase Console i Google Play Console oraz zarejestruj SHA-256 certyfikatu release.
 
 Opis żądania treningowego jest przesyłany do usługi Gemini w celu wygenerowania planu. Ostatni wygenerowany plan i historia ukończonych treningów są przechowywane lokalnie w prywatnym katalogu aplikacji. Czas treningu w historii jest mierzony od rozpoczęcia do zakończenia sesji.
 
