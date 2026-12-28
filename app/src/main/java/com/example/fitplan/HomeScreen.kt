@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 internal fun HomeScreen(
     prompt: String, onPrompt: (String) -> Unit, history: List<WorkoutHistoryEntry>, plan: Plan, hasPlan: Boolean,
-    generating: Boolean, error: String?, onSettings: () -> Unit, onPlans: () -> Unit, onStart: () -> Unit, onGenerate: () -> Unit,
+    hasActiveSession: Boolean, generating: Boolean, error: String?, onSettings: () -> Unit, onPlans: () -> Unit, onStart: () -> Unit, onGenerate: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     LazyColumn(contentPadding = PaddingValues(bottom = 22.dp)) {
@@ -71,7 +71,7 @@ internal fun HomeScreen(
         item {
             Column(Modifier.padding(horizontal = 20.dp).padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 ActionCard(Icons.Default.CalendarMonth, "Przeglądaj plan", "Zobacz harmonogram", onPlans)
-                ActionCard(Icons.Default.PlayArrow, "Rozpocznij trening", if (hasPlan) plan.title else "Trening całego ciała", onStart)
+                ActionCard(Icons.Default.PlayArrow, if (hasActiveSession) "Wznów trening" else "Rozpocznij trening", if (hasPlan) plan.title else "Trening całego ciała", onStart)
             }
         }
         item {

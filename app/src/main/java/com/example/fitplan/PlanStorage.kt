@@ -45,4 +45,30 @@ internal class WorkoutPlanRepository(private val preferences: android.content.Sh
         history.forEach { array.put(JSONObject().put("completedAt", it.completedAt).put("durationMinutes", it.durationMinutes).put("planTitle", it.planTitle)) }
         preferences.edit().putString("history", array.toString()).apply()
     }
+
+    fun readWorkoutSession(): WorkoutSession? = try {
+        val json = preferences.getString("activeWorkout", null)?.let(::JSONObject) ?: return null
+        val setsJson = json.getJSONArray("completedSets")
+        WorkoutSession(
+            exerciseIndex = json.getInt("exerciseIndex").coerceAtLeast(0),
+            completedSets = (0 until setsJson.length()).map { setsJson.getInt(it) }.toSet(),
+            timerSeconds = json.getInt("timerSeconds").coerceAtLeast(0),
+            workoutStartedAt = json.getLong("workoutStartedAt").coerceAtLeast(0L),
+        )
+    } catch (_: Exception) { null }
+
+    fun saveWorkoutSession(session: WorkoutSession) {
+        val sets = JSONArray()
+        session.completedSets.sorted().forEach(sets::put)
+        val json = JSONObject()
+            .put("exerciseIndex", session.exerciseIndex)
+            .put("completedSets", sets)
+            .put("timerSeconds", session.timerSeconds)
+            .put("workoutStartedAt", session.workoutStartedAt)
+        preferences.edit().putString("activeWorkout", json.toString()).apply()
+    }
+
+    fun clearWorkoutSession() {
+        preferences.edit().remove("activeWorkout").apply()
+    }
 }

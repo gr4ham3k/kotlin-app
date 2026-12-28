@@ -22,7 +22,7 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-internal fun PlansScreen(plan: Plan, hasPlan: Boolean, saved: Boolean, history: List<WorkoutHistoryEntry>, onOpenPlan: () -> Unit, onStart: () -> Unit, onCreate: () -> Unit) {
+internal fun PlansScreen(plan: Plan, hasPlan: Boolean, saved: Boolean, history: List<WorkoutHistoryEntry>, hasActiveSession: Boolean, onOpenPlan: () -> Unit, onStart: () -> Unit, onCreate: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize()) {
         AppHeader()
@@ -39,7 +39,7 @@ internal fun PlansScreen(plan: Plan, hasPlan: Boolean, saved: Boolean, history: 
                             Text("${plan.goal}  ·  ${plan.minutes} min  ·  ${plan.exercises.size} ćwiczenia", Modifier.padding(top = 4.dp), color = colors.onSurfaceVariant, fontSize = 12.sp)
                             Row(Modifier.fillMaxWidth().padding(top = 15.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                                 OutlinedButton(onClick = onOpenPlan, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) { Text("Zobacz plan") }
-                                Button(onClick = onStart, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) { Icon(Icons.Default.PlayArrow, null); Text(" Start") }
+                                Button(onClick = onStart, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) { Icon(Icons.Default.PlayArrow, null); Text(if (hasActiveSession) " Wznów" else " Start") }
                             }
                         }
                     }

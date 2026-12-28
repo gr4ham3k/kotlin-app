@@ -38,6 +38,9 @@ internal fun FitPlanApp(prefs: android.content.SharedPreferences) {
     var page by remember { mutableStateOf(Page.HOME) }
     var prompt by remember { mutableStateOf(prefs.getString("prompt", "") ?: "") }
     val restoredPlan = remember { planRepository.readPlan() }
+    val restoredSession = remember { planRepository.readWorkoutSession() }
+    val canRestoreSession = restoredPlan != null && restoredSession != null &&
+        restoredSession.exerciseIndex in restoredPlan.exercises.indices
     var plan by remember { mutableStateOf(restoredPlan ?: emptyPlan()) }
     var hasPlan by remember { mutableStateOf(restoredPlan != null) }
     var saved by remember { mutableStateOf(prefs.getBoolean("saved", false) && restoredPlan != null) }
@@ -46,11 +49,12 @@ internal fun FitPlanApp(prefs: android.content.SharedPreferences) {
     var metric by remember { mutableStateOf(prefs.getBoolean("metric", true)) }
     var notifications by remember { mutableStateOf(prefs.getBoolean("notifications", true)) }
     var reminders by remember { mutableStateOf(prefs.getBoolean("reminders", false)) }
-    var exerciseIndex by remember { mutableIntStateOf(0) }
-    var completedSets by remember { mutableStateOf(setOf<Int>()) }
-    var timerSeconds by remember { mutableIntStateOf(0) }
+    var exerciseIndex by remember { mutableIntStateOf(if (canRestoreSession) restoredSession!!.exerciseIndex else 0) }
+    var completedSets by remember { mutableStateOf(if (canRestoreSession) restoredSession!!.completedSets else emptySet()) }
+    var timerSeconds by remember { mutableIntStateOf(if (canRestoreSession) restoredSession!!.timerSeconds else 0) }
     var timerRunning by remember { mutableStateOf(false) }
-    var workoutStartedAt by remember { mutableLongStateOf(0L) }
+    var workoutStartedAt by remember { mutableLongStateOf(if (canRestoreSession) restoredSession!!.workoutStartedAt else 0L) }
+    var hasActiveSession by remember { mutableStateOf(canRestoreSession) }
     var generating by remember { mutableStateOf(false) }
     var generationError by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf("") }
@@ -62,7 +66,29 @@ internal fun FitPlanApp(prefs: android.content.SharedPreferences) {
             if (timerSeconds == 0) { timerRunning = false; message = "Przerwa zakończona" }
         }
     }
+    LaunchedEffect(page, exerciseIndex, completedSets, timerSeconds, timerRunning, workoutStartedAt) {
+        if (page == Page.WORKOUT && workoutStartedAt > 0L) {
+            planRepository.saveWorkoutSession(
+                WorkoutSession(exerciseIndex, completedSets, timerSeconds, workoutStartedAt)
+            )
+        }
+    }
     LaunchedEffect(message) { if (message.isNotBlank()) { delay(2400); message = "" } }
+
+    val startNewWorkout = {
+        exerciseIndex = 0
+        completedSets = emptySet()
+        timerSeconds = plan.exercises.firstOrNull()?.rest ?: 0
+        timerRunning = false
+        workoutStartedAt = System.currentTimeMillis()
+        hasActiveSession = true
+        page = Page.WORKOUT
+    }
+    val resumeWorkout = {
+        timerRunning = false
+        hasActiveSession = true
+        page = Page.WORKOUT
+    }
 
     val scheme = if (darkTheme) darkColorScheme(
         primary = Lavender, onPrimary = Night, secondary = LavenderBright, onSecondary = Night,
@@ -85,9 +111,9 @@ internal fun FitPlanApp(prefs: android.content.SharedPreferences) {
                 when (page) {
                     Page.HOME -> HomeScreen(
                         prompt, { prompt = it.take(240); generationError = null }, history, plan, hasPlan,
-                        generating, generationError,
+                        hasActiveSession, generating, generationError,
                         onSettings = { page = Page.SETTINGS }, onPlans = { page = Page.PLANS },
-                        onStart = { if (hasPlan && plan.exercises.isNotEmpty()) { exerciseIndex = 0; completedSets = emptySet(); workoutStartedAt = System.currentTimeMillis(); page = Page.WORKOUT } else message = "Najpierw wygeneruj plan treningowy." },
+                        onStart = { if (!hasPlan || plan.exercises.isEmpty()) message = "Najpierw wygeneruj plan treningowy." else if (hasActiveSession) resumeWorkout() else startNewWorkout() },
                         onGenerate = {
                             if (prompt.isNotBlank() && !generating) {
                                 generating = true; generationError = null
@@ -96,6 +122,8 @@ internal fun FitPlanApp(prefs: android.content.SharedPreferences) {
                                         check(FirebaseApp.getApps(context).isNotEmpty()) { "Skonfiguruj Firebase: dodaj app/google-services.json i włącz Firebase AI Logic. Instrukcja jest w README.md." }
                                         val generated = generator.generate(prompt, "Sprawność i siła", "Początkujący", 30)
                                         plan = generated; hasPlan = true; saved = false
+                                        hasActiveSession = false
+                                        planRepository.clearWorkoutSession()
                                         planRepository.savePlan(generated)
                                         prefs.edit().putString("prompt", prompt).putBoolean("saved", false).apply()
                                         page = Page.PLAN
@@ -107,39 +135,56 @@ internal fun FitPlanApp(prefs: android.content.SharedPreferences) {
                         },
                     )
                     Page.PLAN -> PlanScreen(
-                        plan, saved, onBack = { page = Page.HOME },
+                        plan, saved, hasActiveSession, onBack = { page = Page.HOME },
                         onSave = { saved = !saved; prefs.edit().putBoolean("saved", saved).apply(); message = if (saved) "Plan zapisany" else "Plan usunięty z zapisanych" },
-                        onStart = { exerciseIndex = 0; completedSets = emptySet(); workoutStartedAt = System.currentTimeMillis(); page = Page.WORKOUT },
+                        onStart = { if (hasActiveSession) resumeWorkout() else startNewWorkout() },
                     )
                     Page.WORKOUT -> if (plan.exercises.isNotEmpty()) WorkoutScreen(
                         plan.exercises[exerciseIndex], exerciseIndex, plan.exercises.size, completedSets,
                         timerSeconds, timerRunning,
                         onToggleSet = { i -> completedSets = if (i in completedSets) completedSets - i else completedSets + i },
                         onTimer = {
-                            if (timerRunning) {
-                                timerRunning = false
-                                timerSeconds = 0
-                            } else {
-                                if (timerSeconds == 0) timerSeconds = plan.exercises[exerciseIndex].rest
+                            if (timerRunning) timerRunning = false
+                            else {
+                                if (timerSeconds <= 0) timerSeconds = plan.exercises[exerciseIndex].rest
                                 timerRunning = true
                             }
                         },
+                        onResetTimer = { timerRunning = false; timerSeconds = plan.exercises[exerciseIndex].rest },
                         onCompleteAllSets = { completedSets = (1..plan.exercises[exerciseIndex].sets).toSet() },
                         onNext = {
-                            if (exerciseIndex < plan.exercises.lastIndex) { exerciseIndex++; completedSets = emptySet(); timerRunning = false; timerSeconds = 0 }
+                            if (completedSets.size < plan.exercises[exerciseIndex].sets) {
+                                message = "Zaznacz serie albo wybierz „Zaznacz wszystkie”."
+                            } else if (exerciseIndex < plan.exercises.lastIndex) {
+                                exerciseIndex++
+                                completedSets = emptySet()
+                                timerRunning = false
+                                timerSeconds = plan.exercises[exerciseIndex].rest
+                            }
                             else {
                                 val now = System.currentTimeMillis()
                                 val minutes = ((now - workoutStartedAt) / 60_000L).toInt().coerceAtLeast(1)
                                 history = history + WorkoutHistoryEntry(now, minutes, plan.title)
-                                planRepository.saveHistory(history); timerRunning = false; page = Page.STATS; message = "Trening ukończony i zapisany"
+                                planRepository.saveHistory(history)
+                                planRepository.clearWorkoutSession()
+                                hasActiveSession = false
+                                timerRunning = false
+                                page = Page.STATS
+                                message = "Trening ukończony i zapisany"
                             }
                         },
-                        onExit = { timerRunning = false; timerSeconds = 0; page = Page.PLAN },
+                        onPauseTimer = { timerRunning = false },
+                        onExit = {
+                            timerRunning = false
+                            planRepository.saveWorkoutSession(WorkoutSession(exerciseIndex, completedSets, timerSeconds, workoutStartedAt))
+                            hasActiveSession = true
+                            page = Page.PLAN
+                        },
                     ) else page = Page.HOME
                     Page.PLANS -> PlansScreen(
-                        plan, hasPlan, saved, history,
+                        plan, hasPlan, saved, history, hasActiveSession,
                         onOpenPlan = { if (hasPlan) page = Page.PLAN else page = Page.HOME },
-                        onStart = { if (hasPlan) { exerciseIndex = 0; completedSets = emptySet(); workoutStartedAt = System.currentTimeMillis(); page = Page.WORKOUT } else page = Page.HOME },
+                        onStart = { if (hasPlan) { if (hasActiveSession) resumeWorkout() else startNewWorkout() } else page = Page.HOME },
                         onCreate = { page = Page.HOME },
                     )
                     Page.STATS -> StatsScreen(history, onHistory = { page = Page.PLANS })
