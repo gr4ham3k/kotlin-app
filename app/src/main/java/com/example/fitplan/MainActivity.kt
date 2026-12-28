@@ -1,6 +1,12 @@
 package com.example.fitplan
 
 import android.os.Bundle
+import com.google.firebase.FirebaseApp
+import com.google.firebase.Firebase
+import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.GenerativeBackend
+import com.google.firebase.appcheck.FirebaseAppCheck
+import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -19,12 +25,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -42,13 +50,19 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val firebaseApp = FirebaseApp.initializeApp(this)
+        if (firebaseApp != null && BuildConfig.DEBUG) {
+            FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
+                DebugAppCheckProviderFactory.getInstance()
+            )
+        }
         val prefs = getSharedPreferences("fitplan", MODE_PRIVATE)
         setContent { FitPlanApp(prefs) }
     }
 }
 
-private data class Exercise(val name: String, val detail: String, val sets: Int, val reps: String, val rest: Int, val description: String)
-private data class Plan(val title: String, val goal: String, val level: String, val minutes: Int, val prompt: String, val exercises: List<Exercise>)
+internal data class Exercise(val name: String, val detail: String, val sets: Int, val reps: String, val rest: Int, val description: String)
+internal data class Plan(val title: String, val goal: String, val level: String, val minutes: Int, val prompt: String, val exercises: List<Exercise>)
 private enum class Page { HOME, PLAN, WORKOUT, PLANS, STATS }
 
 private fun samplePlan(prompt: String): Plan {
@@ -83,6 +97,9 @@ private fun samplePlan(prompt: String): Plan {
 
 @Composable
 private fun FitPlanApp(prefs: android.content.SharedPreferences) {
+    val appContext = LocalContext.current.applicationContext
+    val coroutineScope = rememberCoroutineScope()
+    val planGenerator = remember { GeminiWorkoutPlanGenerator() }
     var page by remember { mutableStateOf(Page.HOME) }
     var prompt by remember { mutableStateOf(prefs.getString("prompt", "30-minutowy trening całego ciała w domu, bez sprzętu") ?: "") }
     var selectedGoal by remember { mutableStateOf("Siła i mięśnie") }
@@ -96,6 +113,8 @@ private fun FitPlanApp(prefs: android.content.SharedPreferences) {
     var timerRunning by remember { mutableStateOf(false) }
     var history by remember { mutableStateOf(readHistory(prefs)) }
     var toast by remember { mutableStateOf("") }
+    var isGenerating by remember { mutableStateOf(false) }
+    var generationError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(timerRunning, timerSeconds) {
         if (timerRunning && timerSeconds > 0) {
@@ -111,13 +130,27 @@ private fun FitPlanApp(prefs: android.content.SharedPreferences) {
         }) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
                 when (page) {
-                    Page.HOME -> HomeScreen(prompt, { prompt = it }, selectedGoal, { selectedGoal = it }, selectedLevel, { selectedLevel = it }, selectedTime, { selectedTime = it }, plan, history, onPlans = { page = Page.PLANS }, onGenerate = {
-                        if (prompt.isNotBlank()) {
-                            val enriched = "$selectedTime-minutowy trening $selectedGoal, poziom: $selectedLevel. $prompt"
-                            plan = samplePlan(enriched)
-                            isSaved = false
-                            prefs.edit().putString("prompt", prompt).putBoolean("saved", false).apply()
-                            page = Page.PLAN
+                    Page.HOME -> HomeScreen(prompt, { prompt = it; generationError = null }, selectedGoal, { selectedGoal = it }, selectedLevel, { selectedLevel = it }, selectedTime, { selectedTime = it }, plan, history, isGenerating, generationError, onPlans = { page = Page.PLANS }, onGenerate = {
+                        if (prompt.isNotBlank() && !isGenerating) {
+                            isGenerating = true
+                            generationError = null
+                            coroutineScope.launch {
+                                try {
+                                    check(FirebaseApp.getApps(appContext).isNotEmpty()) {
+                                        "Skonfiguruj Firebase: dodaj app/google-services.json i włącz Firebase AI Logic. Instrukcja jest w README.md."
+                                    }
+                                    val generated = planGenerator.generate(prompt, selectedGoal, selectedLevel, selectedTime)
+                                    plan = generated
+                                    isSaved = false
+                                    prefs.edit().putString("prompt", prompt).putBoolean("saved", false).apply()
+                                    page = Page.PLAN
+                                } catch (error: Exception) {
+                                    generationError = error.message?.takeIf { it.isNotBlank() }
+                                        ?: "Nie udało się połączyć z Gemini. Sprawdź konfigurację Firebase i połączenie z internetem."
+                                } finally {
+                                    isGenerating = false
+                                }
+                            }
                         }
                     }, onStartRecent = { page = Page.PLAN })
                     Page.PLAN -> PlanScreen(plan, isSaved, { isSaved = !isSaved; prefs.edit().putBoolean("saved", isSaved).apply(); toast = if (isSaved) "Plan zapisany w Moich planach" else "Plan usunięty z zapisanych" }, onStart = { exerciseIndex = 0; completedSets = emptySet(); page = Page.WORKOUT }, onBack = { page = Page.HOME })
@@ -148,7 +181,7 @@ private fun AppHeader(title: String = "FitPlan", back: (() -> Unit)? = null, rig
 }
 
 @Composable
-private fun HomeScreen(prompt: String, onPrompt: (String) -> Unit, goal: String, onGoal: (String) -> Unit, level: String, onLevel: (String) -> Unit, minutes: Int, onMinutes: (Int) -> Unit, plan: Plan, history: List<Long>, onPlans: () -> Unit, onGenerate: () -> Unit, onStartRecent: () -> Unit) {
+private fun HomeScreen(prompt: String, onPrompt: (String) -> Unit, goal: String, onGoal: (String) -> Unit, level: String, onLevel: (String) -> Unit, minutes: Int, onMinutes: (Int) -> Unit, plan: Plan, history: List<Long>, isGenerating: Boolean, generationError: String?, onPlans: () -> Unit, onGenerate: () -> Unit, onStartRecent: () -> Unit) {
     LazyColumn(contentPadding = PaddingValues(bottom = 20.dp)) {
         item { AppHeader() }
         item {
@@ -176,8 +209,16 @@ private fun HomeScreen(prompt: String, onPrompt: (String) -> Unit, goal: String,
                         Text("POZIOM   ·   CZAS", Modifier.padding(top = 10.dp, bottom = 6.dp), color = Color(0xFFB7C1BA), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         ChipRow(listOf("Początkujący", "Średni"), level, onLevel)
                         ChipRow(listOf(20, 30, 45).map { "$it min" }, "$minutes min", { onMinutes(it.substringBefore(' ').toInt()) })
-                        Button(onClick = onGenerate, enabled = prompt.isNotBlank(), modifier = Modifier.fillMaxWidth().padding(top = 13.dp).height(48.dp), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Ink, disabledContainerColor = Color(0xFF506052))) {
-                            Text("✦   Generuj plan", fontWeight = FontWeight.Bold)
+                        if (generationError != null) {
+                            Text(generationError, Modifier.fillMaxWidth().padding(top = 10.dp), color = Color(0xFFFFB4AB), fontSize = 12.sp, lineHeight = 17.sp)
+                        }
+                        Button(onClick = onGenerate, enabled = prompt.isNotBlank() && !isGenerating, modifier = Modifier.fillMaxWidth().padding(top = 13.dp).height(48.dp), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Ink, disabledContainerColor = Color(0xFF506052))) {
+                            if (isGenerating) {
+                                CircularProgressIndicator(Modifier.size(18.dp), color = Ink, strokeWidth = 2.dp)
+                                Text("  Gemini przygotowuje plan…", fontWeight = FontWeight.Bold)
+                            } else {
+                                Text("✦   Generuj plan z AI", fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
