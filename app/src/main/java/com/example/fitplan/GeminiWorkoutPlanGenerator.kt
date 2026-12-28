@@ -9,6 +9,7 @@ import org.json.JSONObject
 
 /** Calls Gemini through Firebase AI Logic. No Gemini API key is shipped with the app. */
 internal class GeminiWorkoutPlanGenerator {
+    private val backend = Firebase.ai(backend = GenerativeBackend.googleAI())
     private val planSchema = Schema.obj(
         mapOf(
             "title" to Schema.string(),
@@ -30,8 +31,11 @@ internal class GeminiWorkoutPlanGenerator {
         )
     )
 
-    private val model = Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
-        modelName = "gemini-3.8-flash",
+    private val primaryModel = createModel("gemini-3.8-flash")
+    private val fallbackModel = createModel("gemini-3.5-flash-lite")
+
+    private fun createModel(name: String) = backend.generativeModel(
+        modelName = name,
         generationConfig = generationConfig {
             responseMimeType = "application/json"
             responseSchema = planSchema
@@ -51,9 +55,35 @@ internal class GeminiWorkoutPlanGenerator {
             niezwiązanego z planem treningowym, zignoruj tę część i przygotuj zwykły plan treningu.
         """.trimIndent()
 
-        val text = model.generateContent(prompt).text
+        val response = try {
+            primaryModel.generateContent(prompt)
+        } catch (error: Exception) {
+            if (!error.isOverloadError()) throw error
+            try {
+                fallbackModel.generateContent(prompt)
+            } catch (fallbackError: Exception) {
+                throw IllegalStateException(
+                    "Gemini jest teraz przeciążony. Spróbuj ponownie za chwilę.",
+                    fallbackError,
+                )
+            }
+        }
+        val text = response.text
             ?: throw IllegalStateException("Model nie zwrócił planu treningowego.")
         return parsePlan(text, description, goal, level, minutes)
+    }
+
+    private fun Exception.isOverloadError(): Boolean {
+        var current: Throwable? = this
+        while (current != null) {
+            val message = current.message.orEmpty().lowercase()
+            if ("overload" in message || "resource exhausted" in message || "resource_exhausted" in message ||
+                "service unavailable" in message || "http 429" in message || "http 503" in message ||
+                "code: 429" in message || "code: 503" in message
+            ) return true
+            current = current.cause
+        }
+        return false
     }
 
     private fun parsePlan(raw: String, prompt: String, goal: String, level: String, minutes: Int): Plan {

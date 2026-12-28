@@ -40,7 +40,7 @@ Jeśli Firebase prosi o SHA-256, uruchom `.\gradlew.bat :app:signingReport`. Sko
 5. Wyszukaj tekst `DebugAppCheckProvider` albo `debug secret`. Aplikacja wypisze token testowy App Check.
 6. W Firebase Console otwórz **App Check** → **Apps**. Przy aplikacji FitPlan wybierz menu **⋮** → **Manage debug tokens** i dodaj token z Logcat.
 7. Zamknij i uruchom aplikację ponownie.
-8. Na ekranie głównym wpisz opis treningu, wybierz cel, poziom i czas, a potem naciśnij **Generuj plan z AI**.
+8. Na ekranie głównym wpisz opis treningu albo wybierz jeden z przykładów, a potem naciśnij **Generuj plan**.
 
 Token debugowy traktuj jak sekret: nie dodawaj go do kodu ani repozytorium i nie używaj go w wersji produkcyjnej.
 
@@ -64,6 +64,7 @@ Do testów przez Android Studio wygodniej użyć przycisku **Run** — Logcat je
 - **Brak pasującego klienta / package name** — w Firebase aplikacja Android musi mieć identyfikator `com.example.fitplan`.
 - **Błąd App Check lub odpowiedź 403** — dodaj świeży debug token z Logcat do listy tokenów debugowych w Firebase Console, a potem uruchom apkę ponownie.
 - **Brak połączenia** — sprawdź internet emulatora lub telefonu oraz czy AI Logic jest włączone dla projektu.
+- **Gemini Developer API jest przeciążone** — aplikacja automatycznie próbuje wtedy wygenerować plan modelem `gemini-3.5-flash-lite`. Jeśli oba modele są zajęte, odczekaj chwilę i spróbuj ponownie.
 - **Limit żądań** — darmowa ścieżka ma limity zależne od aktualnych zasad i dostępności usługi.
 
 ## Co robi generator
@@ -76,7 +77,16 @@ Opis żądania treningowego jest przesyłany do usługi Gemini w celu wygenerowa
 
 ## Główne pliki
 
-- `app/src/main/java/com/example/fitplan/MainActivity.kt` — ekrany aplikacji, nawigacja, komunikaty, timer i historia.
+- `app/src/main/java/com/example/fitplan/MainActivity.kt` — start aplikacji i inicjalizacja Firebase.
+- `app/src/main/java/com/example/fitplan/FitPlanApp.kt` — stan ekranów, nawigacja, timer i obsługa generowania.
+- `app/src/main/java/com/example/fitplan/HomeScreen.kt` — ekran główny i formularz planera AI.
+- `app/src/main/java/com/example/fitplan/PlanScreen.kt` — podgląd planu i ekran wykonywania treningu.
+- `app/src/main/java/com/example/fitplan/PlansScreen.kt` — harmonogram tygodnia i historia treningów.
+- `app/src/main/java/com/example/fitplan/StatsScreen.kt` — statystyki i wykres aktywności.
+- `app/src/main/java/com/example/fitplan/SettingsScreen.kt` — ustawienia aplikacji.
+- `app/src/main/java/com/example/fitplan/CommonComponents.kt` i `AppNavigation.kt` — współdzielone komponenty i dolna nawigacja.
+- `app/src/main/java/com/example/fitplan/WorkoutModels.kt` — modele planu, ćwiczenia i historii.
+- `app/src/main/java/com/example/fitplan/PlanStorage.kt` — `WorkoutPlanRepository` zapisujący plan i historię lokalnie.
 - `app/src/main/java/com/example/fitplan/GeminiWorkoutPlanGenerator.kt` — połączenie z Gemini, schemat odpowiedzi JSON i jej walidacja.
 - `app/build.gradle.kts` — biblioteki Firebase AI Logic i Firebase App Check.
 
