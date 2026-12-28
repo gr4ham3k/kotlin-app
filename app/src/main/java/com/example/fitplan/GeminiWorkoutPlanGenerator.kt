@@ -43,11 +43,12 @@ internal class GeminiWorkoutPlanGenerator {
         },
     )
 
-    suspend fun generate(description: String, goal: String, level: String, minutes: Int): Plan {
+    suspend fun generate(description: String, goal: String, level: String, minutes: Int, units: String): Plan {
         val prompt = """
             Ułóż bezpieczny, praktyczny plan treningowy w języku polskim.
             Zwróć wyłącznie JSON zgodny z podanym schematem.
             Parametry: cel=$goal; poziom=$level; czas=$minutes minut; opis użytkownika="$description".
+            Przy wartościach wagi, odległości i wzrostu używaj systemu: $units.
             Wygeneruj dokładnie 4 ćwiczenia dobrane do celu, poziomu, czasu i sprzętu opisanego przez użytkownika.
             Dla każdego ćwiczenia podaj krótkie podsumowanie (maks. 10 słów), instrukcję techniczną (maks. 20 słów), 1–4 serie,
             powtórzenia albo czas trwania oraz odpoczynek 15–180 sekund.

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -18,12 +19,12 @@ import androidx.compose.ui.unit.sp
 import java.util.Calendar
 
 @Composable
-internal fun StatsScreen(history: List<WorkoutHistoryEntry>, onHistory: () -> Unit) {
+internal fun StatsScreen(history: List<WorkoutHistoryEntry>, onHistory: () -> Unit, onSettings: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val weekCount = history.count { System.currentTimeMillis() - it.completedAt < 7L * 24 * 60 * 60 * 1000 }
     val avg = if (history.isEmpty()) 0 else history.sumOf { it.durationMinutes } / history.size
     Column(Modifier.fillMaxSize()) {
-        AppHeader()
+        AppHeader(onSettings = onSettings)
         LazyColumn(contentPadding = PaddingValues(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 20.dp)) {
             item {
                 Text("TWÓJ POSTĘP", color = colors.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
@@ -34,7 +35,7 @@ internal fun StatsScreen(history: List<WorkoutHistoryEntry>, onHistory: () -> Un
                     MetricCard(Icons.Default.Schedule, formatHours(history.sumOf { it.durationMinutes }), "łączny czas", Modifier.weight(1f))
                 }
                 Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MetricCard(Icons.Default.TrendingUp, "$weekCount", "w ostatnich 7 dniach", Modifier.weight(1f))
+                    MetricCard(Icons.AutoMirrored.Filled.TrendingUp, "$weekCount", "w ostatnich 7 dniach", Modifier.weight(1f))
                     MetricCard(Icons.Default.AvTimer, if (avg > 0) "$avg min" else "—", "średnio na trening", Modifier.weight(1f))
                 }
                 Card(Modifier.fillMaxWidth().padding(top = 14.dp), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = colors.surface)) {

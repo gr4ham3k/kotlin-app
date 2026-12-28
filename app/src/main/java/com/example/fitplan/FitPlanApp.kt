@@ -47,8 +47,6 @@ internal fun FitPlanApp(prefs: android.content.SharedPreferences) {
     var history by remember { mutableStateOf(planRepository.readHistory()) }
     var darkTheme by remember { mutableStateOf(prefs.getBoolean("darkTheme", true)) }
     var metric by remember { mutableStateOf(prefs.getBoolean("metric", true)) }
-    var notifications by remember { mutableStateOf(prefs.getBoolean("notifications", true)) }
-    var reminders by remember { mutableStateOf(prefs.getBoolean("reminders", false)) }
     var exerciseIndex by remember { mutableIntStateOf(if (canRestoreSession) restoredSession!!.exerciseIndex else 0) }
     var completedSets by remember { mutableStateOf(if (canRestoreSession) restoredSession!!.completedSets else emptySet()) }
     var timerSeconds by remember { mutableIntStateOf(if (canRestoreSession) restoredSession!!.timerSeconds else 0) }
@@ -120,7 +118,8 @@ internal fun FitPlanApp(prefs: android.content.SharedPreferences) {
                                 scope.launch {
                                     try {
                                         check(FirebaseApp.getApps(context).isNotEmpty()) { "Skonfiguruj Firebase: dodaj app/google-services.json i włącz Firebase AI Logic. Instrukcja jest w README.md." }
-                                        val generated = generator.generate(prompt, "Sprawność i siła", "Początkujący", 30)
+                                        val unitDescription = if (metric) "metrycznego (kg, km, cm)" else "imperialnego (lb, mi, ft/in)"
+                                        val generated = generator.generate(prompt, "Sprawność i siła", "Początkujący", 30, unitDescription)
                                         plan = generated; hasPlan = true; saved = false
                                         hasActiveSession = false
                                         planRepository.clearWorkoutSession()
@@ -137,6 +136,7 @@ internal fun FitPlanApp(prefs: android.content.SharedPreferences) {
                     Page.PLAN -> PlanScreen(
                         plan, saved, hasActiveSession, onBack = { page = Page.HOME },
                         onSave = { saved = !saved; prefs.edit().putBoolean("saved", saved).apply(); message = if (saved) "Plan zapisany" else "Plan usunięty z zapisanych" },
+                        onSettings = { page = Page.SETTINGS },
                         onStart = { if (hasActiveSession) resumeWorkout() else startNewWorkout() },
                     )
                     Page.WORKOUT -> if (plan.exercises.isNotEmpty()) WorkoutScreen(
@@ -180,19 +180,19 @@ internal fun FitPlanApp(prefs: android.content.SharedPreferences) {
                             hasActiveSession = true
                             page = Page.PLAN
                         },
+                        onSettings = { timerRunning = false; page = Page.SETTINGS },
                     ) else page = Page.HOME
                     Page.PLANS -> PlansScreen(
                         plan, hasPlan, saved, history, hasActiveSession,
+                        onSettings = { page = Page.SETTINGS },
                         onOpenPlan = { if (hasPlan) page = Page.PLAN else page = Page.HOME },
                         onStart = { if (hasPlan) { if (hasActiveSession) resumeWorkout() else startNewWorkout() } else page = Page.HOME },
                         onCreate = { page = Page.HOME },
                     )
-                    Page.STATS -> StatsScreen(history, onHistory = { page = Page.PLANS })
+                    Page.STATS -> StatsScreen(history, onHistory = { page = Page.PLANS }, onSettings = { page = Page.SETTINGS })
                     Page.SETTINGS -> SettingsScreen(
                         darkTheme, { darkTheme = it; prefs.edit().putBoolean("darkTheme", it).apply() },
                         metric, { metric = it; prefs.edit().putBoolean("metric", it).apply() },
-                        notifications, { notifications = it; prefs.edit().putBoolean("notifications", it).apply() },
-                        reminders, { reminders = it; prefs.edit().putBoolean("reminders", it).apply() },
                         onBack = { page = Page.HOME },
                     )
                 }

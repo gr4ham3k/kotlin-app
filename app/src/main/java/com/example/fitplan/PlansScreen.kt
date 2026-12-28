@@ -22,10 +22,10 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-internal fun PlansScreen(plan: Plan, hasPlan: Boolean, saved: Boolean, history: List<WorkoutHistoryEntry>, hasActiveSession: Boolean, onOpenPlan: () -> Unit, onStart: () -> Unit, onCreate: () -> Unit) {
+internal fun PlansScreen(plan: Plan, hasPlan: Boolean, saved: Boolean, history: List<WorkoutHistoryEntry>, hasActiveSession: Boolean, onSettings: () -> Unit, onOpenPlan: () -> Unit, onStart: () -> Unit, onCreate: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize()) {
-        AppHeader()
+        AppHeader(onSettings = onSettings)
         LazyColumn(contentPadding = PaddingValues(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 20.dp)) {
             item {
                 Text("TWÓJ HARMONOGRAM", color = colors.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)

@@ -21,13 +21,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-internal fun PlanScreen(plan: Plan, saved: Boolean, hasActiveSession: Boolean, onBack: () -> Unit, onSave: () -> Unit, onStart: () -> Unit) {
+internal fun PlanScreen(plan: Plan, saved: Boolean, hasActiveSession: Boolean, onBack: () -> Unit, onSettings: () -> Unit, onSave: () -> Unit, onStart: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize()) {
-        AppHeader(onBack = onBack)
+        AppHeader(onBack = onBack, onSettings = onSettings)
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 14.dp)) {
             item {
-                AssistChip(onClick = {}, label = { Text("Plan gotowy") }, leadingIcon = { Icon(Icons.Default.TaskAlt, null) })
+                Surface(shape = RoundedCornerShape(20.dp), color = colors.secondaryContainer) {
+                    Row(Modifier.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.TaskAlt, null, modifier = Modifier.size(16.dp), tint = colors.primary)
+                        Text("  Plan gotowy", color = colors.onSecondaryContainer, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(plan.title, color = colors.onBackground, fontSize = 26.sp, lineHeight = 31.sp, fontWeight = FontWeight.Bold)
@@ -74,7 +79,7 @@ internal fun ExercisePlanCard(index: Int, exercise: Exercise) {
 }
 
 @Composable
-internal fun WorkoutScreen(exercise: Exercise, index: Int, total: Int, checked: Set<Int>, timer: Int, running: Boolean, onToggleSet: (Int) -> Unit, onTimer: () -> Unit, onResetTimer: () -> Unit, onCompleteAllSets: () -> Unit, onNext: () -> Unit, onPauseTimer: () -> Unit, onExit: () -> Unit) {
+internal fun WorkoutScreen(exercise: Exercise, index: Int, total: Int, checked: Set<Int>, timer: Int, running: Boolean, onToggleSet: (Int) -> Unit, onTimer: () -> Unit, onResetTimer: () -> Unit, onCompleteAllSets: () -> Unit, onNext: () -> Unit, onPauseTimer: () -> Unit, onExit: () -> Unit, onSettings: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     var showExitConfirmation by remember { mutableStateOf(false) }
     val requestExit = {
@@ -82,7 +87,7 @@ internal fun WorkoutScreen(exercise: Exercise, index: Int, total: Int, checked: 
         showExitConfirmation = true
     }
     Column(Modifier.fillMaxSize()) {
-        AppHeader(onBack = requestExit)
+        AppHeader(onBack = requestExit, onSettings = onSettings)
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)
         ) {

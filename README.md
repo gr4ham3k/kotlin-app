@@ -71,6 +71,8 @@ Do testów przez Android Studio wygodniej użyć przycisku **Run** — Logcat je
 
 Aplikacja wysyła do Gemini opis treningu, wybrany cel, poziom i czas. Model zwraca plan po polsku jako JSON. Aplikacja sprawdza liczbę ćwiczeń, serii i długość przerw, a dopiero potem pokazuje wynik. Jeśli odpowiedź jest niepoprawna albo Firebase nie jest skonfigurowany, ekran wyświetla błąd zamiast udawać, że plan został wygenerowany.
 
+W ustawieniach można zmienić motyw oraz jednostki używane przy generowaniu nowych planów. Aplikacja nie pokazuje przełączników przypomnień, bo nie ma jeszcze harmonogramu powiadomień.
+
 Firebase AI Logic nie umieszcza klucza Gemini w kodzie aplikacji. Wariant debug używa tokenu testowego App Check; ten token wystarcza do lokalnego testu i sam nie wymaga SHA-256. Wariant release korzysta z Play Integrity. Przed jego użyciem skonfiguruj Play Integrity w Firebase Console i Google Play Console oraz zarejestruj SHA-256 certyfikatu release.
 
 Opis żądania treningowego jest przesyłany do usługi Gemini w celu wygenerowania planu. Ostatni wygenerowany plan, historia ukończonych treningów i bieżąca sesja treningu są przechowywane lokalnie w prywatnym katalogu aplikacji. Po opuszczeniu treningu albo ponownym uruchomieniu aplikacji można wznowić tę samą sesję. Czas treningu w historii jest mierzony od rozpoczęcia do zakończenia sesji.
