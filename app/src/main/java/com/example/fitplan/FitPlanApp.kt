@@ -115,7 +115,16 @@ internal fun FitPlanApp(prefs: android.content.SharedPreferences) {
                         plan.exercises[exerciseIndex], exerciseIndex, plan.exercises.size, completedSets,
                         timerSeconds, timerRunning,
                         onToggleSet = { i -> completedSets = if (i in completedSets) completedSets - i else completedSets + i },
-                        onTimer = { timerSeconds = plan.exercises[exerciseIndex].rest; timerRunning = true },
+                        onTimer = {
+                            if (timerRunning) {
+                                timerRunning = false
+                                timerSeconds = 0
+                            } else {
+                                if (timerSeconds == 0) timerSeconds = plan.exercises[exerciseIndex].rest
+                                timerRunning = true
+                            }
+                        },
+                        onCompleteAllSets = { completedSets = (1..plan.exercises[exerciseIndex].sets).toSet() },
                         onNext = {
                             if (exerciseIndex < plan.exercises.lastIndex) { exerciseIndex++; completedSets = emptySet(); timerRunning = false; timerSeconds = 0 }
                             else {
@@ -125,7 +134,7 @@ internal fun FitPlanApp(prefs: android.content.SharedPreferences) {
                                 planRepository.saveHistory(history); timerRunning = false; page = Page.STATS; message = "Trening ukończony i zapisany"
                             }
                         },
-                        onExit = { timerRunning = false; page = Page.PLAN },
+                        onExit = { timerRunning = false; timerSeconds = 0; page = Page.PLAN },
                     ) else page = Page.HOME
                     Page.PLANS -> PlansScreen(
                         plan, hasPlan, saved, history,

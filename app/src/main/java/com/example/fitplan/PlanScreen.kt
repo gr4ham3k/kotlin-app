@@ -5,10 +5,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -70,10 +72,17 @@ internal fun ExercisePlanCard(index: Int, exercise: Exercise) {
 }
 
 @Composable
-internal fun WorkoutScreen(exercise: Exercise, index: Int, total: Int, checked: Set<Int>, timer: Int, running: Boolean, onToggleSet: (Int) -> Unit, onTimer: () -> Unit, onNext: () -> Unit, onExit: () -> Unit) {
+internal fun WorkoutScreen(exercise: Exercise, index: Int, total: Int, checked: Set<Int>, timer: Int, running: Boolean, onToggleSet: (Int) -> Unit, onTimer: () -> Unit, onCompleteAllSets: () -> Unit, onNext: () -> Unit, onExit: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    var showExitConfirmation by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-        AppHeader(onBack = onExit)
+        AppHeader(onBack = { showExitConfirmation = true })
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = { showExitConfirmation = true }) {
+                Icon(Icons.AutoMirrored.Filled.ExitToApp, null, modifier = Modifier.size(18.dp))
+                Text("  Opuść trening")
+            }
+        }
         Row(Modifier.fillMaxWidth().padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Ćwiczenie ${index + 1} z $total", Modifier.weight(1f), color = colors.onSurfaceVariant, fontSize = 13.sp)
             Text("${(index * 100 / total)}%", color = colors.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -103,13 +112,33 @@ internal fun WorkoutScreen(exercise: Exercise, index: Int, total: Int, checked: 
         Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(19.dp), colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant)) {
             Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Text("CZAS PRZERWY", color = colors.onSurfaceVariant, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp); Text(if (running || timer > 0) "%02d:%02d".format(timer / 60, timer % 60) else "${exercise.rest} s", Modifier.padding(top = 3.dp), color = colors.onSurface, fontSize = 24.sp, fontWeight = FontWeight.Bold) }
-                FilledTonalButton(onClick = onTimer, shape = RoundedCornerShape(12.dp)) { Icon(Icons.Default.Timer, null); Text(if (running) "  Timer działa" else "  Uruchom timer", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                FilledTonalButton(onClick = onTimer, shape = RoundedCornerShape(12.dp)) {
+                    Icon(if (running) Icons.Default.Stop else Icons.Default.Timer, null)
+                    Text(if (running) "  Zatrzymaj timer" else "  Uruchom timer", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
             }
         }
-        Button(onClick = onNext, enabled = checked.size == exercise.sets, modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 12.dp).height(51.dp), shape = RoundedCornerShape(15.dp)) {
+        Button(
+            onClick = { if (checked.size < exercise.sets) onCompleteAllSets() else onNext() },
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 12.dp).height(51.dp),
+            shape = RoundedCornerShape(15.dp),
+        ) {
             Text(if (checked.size < exercise.sets) "Zaznacz wszystkie serie" else if (index == total - 1) "Zakończ trening" else "Następne ćwiczenie", fontWeight = FontWeight.Bold)
-            if (checked.size == exercise.sets) Icon(if (index == total - 1) Icons.Default.Check else Icons.Default.ArrowForward, null, Modifier.padding(start = 7.dp))
+            if (checked.size == exercise.sets) Icon(if (index == total - 1) Icons.Default.Check else Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.padding(start = 7.dp))
         }
+    }
+    if (showExitConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showExitConfirmation = false },
+            title = { Text("Opuścić trening?") },
+            text = { Text("Postęp z tego treningu nie zostanie zapisany.") },
+            confirmButton = {
+                TextButton(onClick = { showExitConfirmation = false; onExit() }) { Text("Opuść trening") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExitConfirmation = false }) { Text("Wróć do treningu") }
+            },
+        )
     }
 }
 
