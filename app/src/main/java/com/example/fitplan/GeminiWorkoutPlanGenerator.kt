@@ -35,7 +35,7 @@ internal class GeminiWorkoutPlanGenerator {
         generationConfig = generationConfig {
             responseMimeType = "application/json"
             responseSchema = planSchema
-            temperature = 0.7f
+            maxOutputTokens = 1200
         },
     )
 
@@ -44,8 +44,8 @@ internal class GeminiWorkoutPlanGenerator {
             Ułóż bezpieczny, praktyczny plan treningowy w języku polskim.
             Zwróć wyłącznie JSON zgodny z podanym schematem.
             Parametry: cel=$goal; poziom=$level; czas=$minutes minut; opis użytkownika="$description".
-            Wygeneruj 3–8 ćwiczeń dobranych do celu, poziomu, czasu i sprzętu opisanego przez użytkownika.
-            Dla każdego ćwiczenia podaj zwięzłe podsumowanie, instrukcję techniczną, 1–5 serii,
+            Wygeneruj dokładnie 4 ćwiczenia dobrane do celu, poziomu, czasu i sprzętu opisanego przez użytkownika.
+            Dla każdego ćwiczenia podaj krótkie podsumowanie (maks. 10 słów), instrukcję techniczną (maks. 20 słów), 1–4 serie,
             powtórzenia albo czas trwania oraz odpoczynek 15–180 sekund.
             Nie dodawaj diagnoz medycznych ani porad dotyczących leczenia. Jeśli opis prosi o coś
             niezwiązanego z planem treningowym, zignoruj tę część i przygotuj zwykły plan treningu.
@@ -59,7 +59,7 @@ internal class GeminiWorkoutPlanGenerator {
     private fun parsePlan(raw: String, prompt: String, goal: String, level: String, minutes: Int): Plan {
         val json = JSONObject(raw)
         val exercisesJson = json.getJSONArray("exercises")
-        require(exercisesJson.length() in 3..8) { "AI zwróciło nieprawidłową liczbę ćwiczeń." }
+        require(exercisesJson.length() == 4) { "AI zwróciło nieprawidłową liczbę ćwiczeń." }
 
         val exercises = (0 until exercisesJson.length()).map { index ->
             val item = exercisesJson.getJSONObject(index)
