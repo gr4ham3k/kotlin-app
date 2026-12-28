@@ -2,11 +2,6 @@ package com.example.fitplan
 
 import android.os.Bundle
 import com.google.firebase.FirebaseApp
-import com.google.firebase.Firebase
-import com.google.firebase.ai.ai
-import com.google.firebase.ai.type.GenerativeBackend
-import com.google.firebase.appcheck.FirebaseAppCheck
-import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -51,11 +46,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val firebaseApp = FirebaseApp.initializeApp(this)
-        if (firebaseApp != null && BuildConfig.DEBUG) {
-            FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
-                DebugAppCheckProviderFactory.getInstance()
-            )
-        }
+        if (firebaseApp != null) installAppCheckProvider()
         val prefs = getSharedPreferences("fitplan", MODE_PRIVATE)
         setContent { FitPlanApp(prefs) }
     }
@@ -63,37 +54,10 @@ class MainActivity : ComponentActivity() {
 
 internal data class Exercise(val name: String, val detail: String, val sets: Int, val reps: String, val rest: Int, val description: String)
 internal data class Plan(val title: String, val goal: String, val level: String, val minutes: Int, val prompt: String, val exercises: List<Exercise>)
+internal data class WorkoutHistoryEntry(val completedAt: Long, val durationMinutes: Int, val planTitle: String)
 private enum class Page { HOME, PLAN, WORKOUT, PLANS, STATS }
 
-private fun samplePlan(prompt: String): Plan {
-    val lower = prompt.lowercase(Locale.ROOT)
-    val legs = lower.contains("nogi") || lower.contains("poślad")
-    val cardio = lower.contains("cardio") || lower.contains("kondyc")
-    val goal = when { cardio -> "Kondycja"; legs -> "Siła i mięśnie"; else -> "Budowa mięśni" }
-    val level = if (lower.contains("średni")) "Średniozaawansowany" else "Początkujący"
-    val minutes = Regex("(\\d{2})").find(prompt)?.groupValues?.getOrNull(1)?.toIntOrNull()?.coerceIn(15, 60) ?: 30
-    val exercises = when {
-        cardio -> listOf(
-            Exercise("Marsz z wysokim unoszeniem kolan", "Naprzemiennie unoś kolana, pracując ramionami.", 3, "40 s", 30, "Utrzymuj płynny, kontrolowany rytm."),
-            Exercise("Przysiad", "Cofnij biodra i zejdź w dół w wygodnym zakresie.", 3, "12", 45, "Kolana prowadź w kierunku palców stóp."),
-            Exercise("Pajacyki", "Skacz lekko, rozstawiając nogi i unosząc ręce.", 3, "30 s", 30, "Ląduj miękko i zachowaj swobodne tempo."),
-            Exercise("Deska", "Oprzyj się na przedramionach i utrzymaj stabilną pozycję.", 3, "25 s", 45, "Nie opuszczaj bioder i oddychaj spokojnie.")
-        )
-        legs -> listOf(
-            Exercise("Przysiady", "Stopy na szerokość barków. Zejdź biodrami w dół, utrzymując proste plecy.", 3, "12", 60, "Kolana prowadź nad stopami, a ciężar utrzymuj na całej stopie."),
-            Exercise("Wykroki naprzemienne", "Zrób krok w przód i obniż biodra.", 3, "10 na stronę", 60, "Tułów utrzymuj wyprostowany."),
-            Exercise("Most biodrowy", "Leżąc na plecach, unieś biodra i napnij pośladki.", 3, "15", 45, "Zatrzymaj ruch na chwilę u góry."),
-            Exercise("Wspięcia na palce", "Stań stabilnie i unieś pięty.", 3, "15", 45, "Wykonuj ruch spokojnie, bez odbijania.")
-        )
-        else -> listOf(
-            Exercise("Przysiady", "Stopy na szerokość barków. Zejdź biodrami w dół, utrzymując proste plecy.", 3, "12", 60, "Kolana prowadź nad stopami, a ciężar utrzymuj na całej stopie."),
-            Exercise("Pompki", "Ustaw dłonie nieco szerzej niż barki i opuszczaj ciało w jednej linii.", 3, "10", 60, "W razie potrzeby oprzyj kolana o podłoże."),
-            Exercise("Wiosłowanie hantlami", "Pochyl tułów i przyciągaj łokcie wzdłuż ciała.", 3, "12", 90, "Bez hantli użyj butelek z wodą albo pomiń obciążenie."),
-            Exercise("Plank", "Oprzyj się na przedramionach i utrzymaj stabilną pozycję.", 3, "30 s", 45, "Napnij brzuch i oddychaj swobodnie.")
-        )
-    }
-    return Plan(if (cardio) "Szybkie cardio" else if (legs) "Trening nóg i pośladków" else "Trening całego ciała", goal, level, minutes, prompt, exercises)
-}
+private fun emptyPlan() = Plan("Brak wygenerowanego planu", "", "", 0, "", emptyList())
 
 @Composable
 private fun FitPlanApp(prefs: android.content.SharedPreferences) {
@@ -105,8 +69,10 @@ private fun FitPlanApp(prefs: android.content.SharedPreferences) {
     var selectedGoal by remember { mutableStateOf("Siła i mięśnie") }
     var selectedLevel by remember { mutableStateOf("Początkujący") }
     var selectedTime by remember { mutableIntStateOf(30) }
-    var plan by remember { mutableStateOf(samplePlan(prompt)) }
-    var isSaved by remember { mutableStateOf(prefs.getBoolean("saved", true)) }
+    val restoredPlan = remember { readPlan(prefs) }
+    var plan by remember { mutableStateOf(restoredPlan ?: emptyPlan()) }
+    var hasGeneratedPlan by remember { mutableStateOf(restoredPlan != null) }
+    var isSaved by remember { mutableStateOf(prefs.getBoolean("saved", false) && restoredPlan != null) }
     var exerciseIndex by remember { mutableIntStateOf(0) }
     var completedSets by remember { mutableStateOf(setOf<Int>()) }
     var timerSeconds by remember { mutableIntStateOf(0) }
@@ -115,6 +81,7 @@ private fun FitPlanApp(prefs: android.content.SharedPreferences) {
     var toast by remember { mutableStateOf("") }
     var isGenerating by remember { mutableStateOf(false) }
     var generationError by remember { mutableStateOf<String?>(null) }
+    var workoutStartedAt by remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(timerRunning, timerSeconds) {
         if (timerRunning && timerSeconds > 0) {
@@ -130,7 +97,7 @@ private fun FitPlanApp(prefs: android.content.SharedPreferences) {
         }) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
                 when (page) {
-                    Page.HOME -> HomeScreen(prompt, { prompt = it; generationError = null }, selectedGoal, { selectedGoal = it }, selectedLevel, { selectedLevel = it }, selectedTime, { selectedTime = it }, plan, history, isGenerating, generationError, onPlans = { page = Page.PLANS }, onGenerate = {
+                    Page.HOME -> HomeScreen(prompt, { prompt = it; generationError = null }, selectedGoal, { selectedGoal = it }, selectedLevel, { selectedLevel = it }, selectedTime, { selectedTime = it }, plan, hasGeneratedPlan, history, isGenerating, generationError, onPlans = { page = Page.PLANS }, onGenerate = {
                         if (prompt.isNotBlank() && !isGenerating) {
                             isGenerating = true
                             generationError = null
@@ -141,7 +108,9 @@ private fun FitPlanApp(prefs: android.content.SharedPreferences) {
                                     }
                                     val generated = planGenerator.generate(prompt, selectedGoal, selectedLevel, selectedTime)
                                     plan = generated
+                                    hasGeneratedPlan = true
                                     isSaved = false
+                                    savePlan(prefs, generated)
                                     prefs.edit().putString("prompt", prompt).putBoolean("saved", false).apply()
                                     page = Page.PLAN
                                 } catch (error: Exception) {
@@ -152,13 +121,21 @@ private fun FitPlanApp(prefs: android.content.SharedPreferences) {
                                 }
                             }
                         }
-                    }, onStartRecent = { page = Page.PLAN })
-                    Page.PLAN -> PlanScreen(plan, isSaved, { isSaved = !isSaved; prefs.edit().putBoolean("saved", isSaved).apply(); toast = if (isSaved) "Plan zapisany w Moich planach" else "Plan usunięty z zapisanych" }, onStart = { exerciseIndex = 0; completedSets = emptySet(); page = Page.WORKOUT }, onBack = { page = Page.HOME })
+                    }, onStartRecent = { if (hasGeneratedPlan) page = Page.PLAN })
+                    Page.PLAN -> PlanScreen(plan, isSaved, { isSaved = !isSaved; prefs.edit().putBoolean("saved", isSaved).apply(); toast = if (isSaved) "Plan zapisany w Moich planach" else "Plan usunięty z zapisanych" }, onStart = { exerciseIndex = 0; completedSets = emptySet(); workoutStartedAt = System.currentTimeMillis(); page = Page.WORKOUT }, onBack = { page = Page.HOME })
                     Page.WORKOUT -> WorkoutScreen(plan.exercises[exerciseIndex], exerciseIndex, plan.exercises.size, completedSets, onToggleSet = { i -> completedSets = if (i in completedSets) completedSets - i else completedSets + i }, timerSeconds, timerRunning, onTimer = { timerSeconds = plan.exercises[exerciseIndex].rest; timerRunning = true }, onNext = {
                         if (exerciseIndex < plan.exercises.lastIndex) { exerciseIndex++; completedSets = emptySet(); timerRunning = false }
-                        else { history = history + System.currentTimeMillis(); saveHistory(prefs, history); timerRunning = false; page = Page.STATS; toast = "Trening ukończony i zapisany" }
+                        else {
+                            val completedAt = System.currentTimeMillis()
+                            val elapsedMinutes = ((completedAt - workoutStartedAt) / 60_000L).toInt().coerceAtLeast(1)
+                            history = history + WorkoutHistoryEntry(completedAt, elapsedMinutes, plan.title)
+                            saveHistory(prefs, history)
+                            timerRunning = false
+                            page = Page.STATS
+                            toast = "Trening ukończony i zapisany"
+                        }
                     }, onExit = { timerRunning = false; page = Page.PLAN })
-                    Page.PLANS -> PlansScreen(plan, isSaved, history, onOpenPlan = { page = Page.PLAN }, onStart = { exerciseIndex = 0; completedSets = emptySet(); page = Page.WORKOUT })
+                    Page.PLANS -> PlansScreen(plan, isSaved, history, onOpenPlan = { if (hasGeneratedPlan) page = Page.PLAN }, onStart = { exerciseIndex = 0; completedSets = emptySet(); workoutStartedAt = System.currentTimeMillis(); page = Page.WORKOUT })
                     Page.STATS -> StatsScreen(history)
                 }
                 if (toast.isNotBlank()) {
@@ -181,7 +158,7 @@ private fun AppHeader(title: String = "FitPlan", back: (() -> Unit)? = null, rig
 }
 
 @Composable
-private fun HomeScreen(prompt: String, onPrompt: (String) -> Unit, goal: String, onGoal: (String) -> Unit, level: String, onLevel: (String) -> Unit, minutes: Int, onMinutes: (Int) -> Unit, plan: Plan, history: List<Long>, isGenerating: Boolean, generationError: String?, onPlans: () -> Unit, onGenerate: () -> Unit, onStartRecent: () -> Unit) {
+private fun HomeScreen(prompt: String, onPrompt: (String) -> Unit, goal: String, onGoal: (String) -> Unit, level: String, onLevel: (String) -> Unit, minutes: Int, onMinutes: (Int) -> Unit, plan: Plan, hasGeneratedPlan: Boolean, history: List<WorkoutHistoryEntry>, isGenerating: Boolean, generationError: String?, onPlans: () -> Unit, onGenerate: () -> Unit, onStartRecent: () -> Unit) {
     LazyColumn(contentPadding = PaddingValues(bottom = 20.dp)) {
         item { AppHeader() }
         item {
@@ -230,11 +207,14 @@ private fun HomeScreen(prompt: String, onPrompt: (String) -> Unit, goal: String,
                 Text("ZOBACZ WIĘCEJ  ›", Modifier.clickable { onPlans() }.padding(4.dp), color = GreenDark, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
         }
-        item { RecentCard(plan, history.lastOrNull(), onStartRecent) }
+        item {
+            if (hasGeneratedPlan) RecentCard(plan, history.lastOrNull()?.completedAt, onStartRecent)
+            else EmptyCard("Nie masz jeszcze planu AI. Opisz trening u góry i wygeneruj swój pierwszy plan.")
+        }
         item {
             Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 MetricCard("${history.size}", "ukończonych treningów", Modifier.weight(1f))
-                MetricCard("${history.size * 0.5} h", "czasu treningu", Modifier.weight(1f))
+                MetricCard(formatHours(history.sumOf { it.durationMinutes }), "czasu treningu", Modifier.weight(1f))
             }
         }
     }
@@ -257,8 +237,8 @@ private fun RecentCard(plan: Plan, date: Long?, onClick: () -> Unit) {
     Card(Modifier.fillMaxWidth().padding(horizontal = 20.dp).clickable { onClick() }, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = White)) {
         Column(Modifier.padding(15.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Ostatni trening", Modifier.weight(1f), color = Muted, fontSize = 12.sp)
-                Text(date?.let { SimpleDateFormat("dd MMM", Locale("pl")).format(Date(it)).uppercase() } ?: "PLAN DLA CIEBIE", color = GreenDark, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text(if (date == null) "Twój plan" else "Ostatni trening", Modifier.weight(1f), color = Muted, fontSize = 12.sp)
+                Text(date?.let { SimpleDateFormat("dd MMM", Locale("pl")).format(Date(it)).uppercase() } ?: "PLAN AI", color = GreenDark, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
             Text(plan.title, Modifier.padding(top = 6.dp), color = Ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             Text("${plan.minutes} min  •  ${plan.exercises.size} ćwiczenia", Modifier.padding(top = 4.dp), color = Muted, fontSize = 12.sp)
@@ -360,7 +340,7 @@ private fun WorkoutScreen(exercise: Exercise, index: Int, total: Int, checked: S
 }
 
 @Composable
-private fun PlansScreen(plan: Plan, saved: Boolean, history: List<Long>, onOpenPlan: () -> Unit, onStart: () -> Unit) {
+private fun PlansScreen(plan: Plan, saved: Boolean, history: List<WorkoutHistoryEntry>, onOpenPlan: () -> Unit, onStart: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         AppHeader()
         LazyColumn(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
@@ -373,16 +353,16 @@ private fun PlansScreen(plan: Plan, saved: Boolean, history: List<Long>, onOpenP
             }
             item { Text("HISTORIA TRENINGÓW", Modifier.padding(top = 23.dp, bottom = 9.dp), color = GreenDark, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp) }
             if (history.isEmpty()) item { EmptyCard("Nie masz jeszcze ukończonych treningów. Zakończ trening, aby zobaczyć go tutaj.") }
-            itemsIndexed(history.reversed()) { i, timestamp ->
-                Card(Modifier.fillMaxWidth().padding(bottom = 8.dp), shape = RoundedCornerShape(15.dp), colors = CardDefaults.cardColors(containerColor = White)) { Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) { Text("✓", color = GreenDark, fontSize = 20.sp); Column(Modifier.padding(start = 12.dp).weight(1f)) { Text(plan.title, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp); Text(SimpleDateFormat("d MMM yyyy · HH:mm", Locale("pl")).format(Date(timestamp)), color = Muted, fontSize = 11.sp) }; Text("${plan.minutes} min", color = GreenDark, fontSize = 11.sp) } }
+            itemsIndexed(history.reversed()) { _, entry ->
+                Card(Modifier.fillMaxWidth().padding(bottom = 8.dp), shape = RoundedCornerShape(15.dp), colors = CardDefaults.cardColors(containerColor = White)) { Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) { Text("✓", color = GreenDark, fontSize = 20.sp); Column(Modifier.padding(start = 12.dp).weight(1f)) { Text(entry.planTitle, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp); Text(SimpleDateFormat("d MMM yyyy · HH:mm", Locale("pl")).format(Date(entry.completedAt)), color = Muted, fontSize = 11.sp) }; Text(formatMinutes(entry.durationMinutes), color = GreenDark, fontSize = 11.sp) } }
             }
         }
     }
 }
 
 @Composable
-private fun StatsScreen(history: List<Long>) {
-    val weekCount = history.count { System.currentTimeMillis() - it < 7L * 24 * 60 * 60 * 1000 }
+private fun StatsScreen(history: List<WorkoutHistoryEntry>) {
+    val weekCount = history.count { System.currentTimeMillis() - it.completedAt < 7L * 24 * 60 * 60 * 1000 }
     Column(Modifier.fillMaxSize()) {
         AppHeader()
         LazyColumn(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
@@ -390,7 +370,7 @@ private fun StatsScreen(history: List<Long>) {
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     MetricCard("${history.size}", "ukończonych treningów", Modifier.weight(1f))
-                    MetricCard("${history.size * 0.5} h", "łączny czas treningów", Modifier.weight(1f))
+                    MetricCard(formatHours(history.sumOf { it.durationMinutes }), "łączny czas treningów", Modifier.weight(1f))
                 }
             }
             item {
@@ -400,8 +380,8 @@ private fun StatsScreen(history: List<Long>) {
             }
             item { Text("OSTATNIA AKTYWNOŚĆ", Modifier.padding(top = 23.dp, bottom = 9.dp), color = GreenDark, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp) }
             if (history.isEmpty()) item { EmptyCard("Historia pojawi się po ukończeniu pierwszego treningu.") }
-            itemsIndexed(history.reversed().take(10)) { _, timestamp ->
-                Card(Modifier.fillMaxWidth().padding(bottom = 8.dp), shape = RoundedCornerShape(15.dp), colors = CardDefaults.cardColors(containerColor = White)) { Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) { Surface(shape = CircleShape, color = Color(0xFFEAF1E4)) { Text("✓", Modifier.padding(9.dp), color = GreenDark) }; Column(Modifier.padding(start = 12.dp)) { Text("Trening ukończony", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.sp); Text(SimpleDateFormat("EEEE, d MMMM · HH:mm", Locale("pl")).format(Date(timestamp)), color = Muted, fontSize = 11.sp) } } }
+            itemsIndexed(history.reversed().take(10)) { _, entry ->
+                Card(Modifier.fillMaxWidth().padding(bottom = 8.dp), shape = RoundedCornerShape(15.dp), colors = CardDefaults.cardColors(containerColor = White)) { Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) { Surface(shape = CircleShape, color = Color(0xFFEAF1E4)) { Text("✓", Modifier.padding(9.dp), color = GreenDark) }; Column(Modifier.padding(start = 12.dp).weight(1f)) { Text(entry.planTitle, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.sp); Text(SimpleDateFormat("EEEE, d MMMM · HH:mm", Locale("pl")).format(Date(entry.completedAt)), color = Muted, fontSize = 11.sp) }; Text(formatMinutes(entry.durationMinutes), color = GreenDark, fontSize = 11.sp) } }
             }
         }
     }
@@ -418,13 +398,49 @@ private fun BottomNavigationBar(page: Page, onPage: (Page) -> Unit) {
     }
 }
 
-private fun readHistory(prefs: android.content.SharedPreferences): List<Long> = try {
+private fun readPlan(prefs: android.content.SharedPreferences): Plan? {
+    return try {
+        val json = prefs.getString("currentPlan", null)?.let(::JSONObject) ?: return null
+        val array = json.getJSONArray("exercises")
+        val exercises = (0 until array.length()).map { index ->
+            val item = array.getJSONObject(index)
+            Exercise(item.getString("name"), item.getString("detail"), item.getInt("sets"), item.getString("reps"), item.getInt("rest"), item.getString("description"))
+        }
+        Plan(json.getString("title"), json.getString("goal"), json.getString("level"), json.getInt("minutes"), json.getString("prompt"), exercises)
+    } catch (_: Exception) { null }
+}
+
+private fun savePlan(prefs: android.content.SharedPreferences, plan: Plan) {
+    val exercises = JSONArray()
+    plan.exercises.forEach { exercise ->
+        exercises.put(JSONObject().put("name", exercise.name).put("detail", exercise.detail).put("sets", exercise.sets).put("reps", exercise.reps).put("rest", exercise.rest).put("description", exercise.description))
+    }
+    val json = JSONObject().put("title", plan.title).put("goal", plan.goal).put("level", plan.level).put("minutes", plan.minutes).put("prompt", plan.prompt).put("exercises", exercises)
+    prefs.edit().putString("currentPlan", json.toString()).apply()
+}
+
+private fun readHistory(prefs: android.content.SharedPreferences): List<WorkoutHistoryEntry> = try {
     val array = JSONArray(prefs.getString("history", "[]") ?: "[]")
-    (0 until array.length()).map { array.getLong(it) }
+    (0 until array.length()).mapNotNull { index ->
+        val value = array.get(index)
+        when (value) {
+            is JSONObject -> WorkoutHistoryEntry(value.getLong("completedAt"), value.getInt("durationMinutes"), value.optString("planTitle", "Trening"))
+            is Number -> WorkoutHistoryEntry(value.toLong(), 0, "Trening")
+            else -> null
+        }
+    }
 } catch (_: Exception) { emptyList() }
 
-private fun saveHistory(prefs: android.content.SharedPreferences, history: List<Long>) {
+private fun saveHistory(prefs: android.content.SharedPreferences, history: List<WorkoutHistoryEntry>) {
     val array = JSONArray()
-    history.forEach(array::put)
+    history.forEach { entry -> array.put(JSONObject().put("completedAt", entry.completedAt).put("durationMinutes", entry.durationMinutes).put("planTitle", entry.planTitle)) }
     prefs.edit().putString("history", array.toString()).apply()
 }
+
+private fun formatMinutes(minutes: Int): String = when {
+    minutes <= 0 -> "czas nieznany"
+    minutes < 60 -> "$minutes min"
+    else -> "${minutes / 60} h ${minutes % 60} min"
+}
+
+private fun formatHours(minutes: Int): String = String.format(Locale("pl", "PL"), "%.1f h", minutes / 60.0)
