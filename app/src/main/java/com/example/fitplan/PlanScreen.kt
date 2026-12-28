@@ -1,6 +1,8 @@
 package com.example.fitplan
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -79,8 +81,11 @@ internal fun WorkoutScreen(exercise: Exercise, index: Int, total: Int, checked: 
         onPauseTimer()
         showExitConfirmation = true
     }
-    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+    Column(Modifier.fillMaxSize()) {
         AppHeader(onBack = requestExit)
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)
+        ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = requestExit) {
                 Icon(Icons.AutoMirrored.Filled.ExitToApp, null, modifier = Modifier.size(18.dp))
@@ -117,8 +122,8 @@ internal fun WorkoutScreen(exercise: Exercise, index: Int, total: Int, checked: 
                 }
             }
         }
-        Spacer(Modifier.weight(1f))
-        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(19.dp), colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant)) {
+        }
+        Card(Modifier.fillMaxWidth().padding(horizontal = 20.dp), shape = RoundedCornerShape(19.dp), colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant)) {
             Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Text("CZAS PRZERWY", color = colors.onSurfaceVariant, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp); Text("%02d:%02d".format(timer / 60, timer % 60), Modifier.padding(top = 3.dp), color = colors.onSurface, fontSize = 24.sp, fontWeight = FontWeight.Bold) }
                 FilledTonalButton(onClick = onTimer, shape = RoundedCornerShape(12.dp)) {
@@ -131,7 +136,7 @@ internal fun WorkoutScreen(exercise: Exercise, index: Int, total: Int, checked: 
         Button(
             onClick = onNext,
             enabled = checked.size == exercise.sets,
-            modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 12.dp).height(51.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp).height(51.dp),
             shape = RoundedCornerShape(15.dp),
         ) {
             Text(if (index == total - 1) "Zakończ trening" else "Następne ćwiczenie", fontWeight = FontWeight.Bold)
