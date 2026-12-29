@@ -123,21 +123,21 @@ internal fun WeekStrip(history: List<WorkoutHistoryEntry>, weekStart: Long, sele
         dayLabels.forEachIndexed { index, label ->
             val day = (start.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, index) }
             val dayStart = historyDayStart(day.timeInMillis)
-            val isToday = dayStart == todayStart
             val workoutCount = history.count { entry -> historyDayStart(entry.completedAt) == dayStart }
             val isSelected = selectedDayStart == dayStart
-            val dayColor = if (isSelected || isToday) colors.primaryContainer else colors.surface
-            val textColor = if (isSelected || isToday) colors.onPrimaryContainer else colors.onSurface
+            val isHighlighted = isHighlightedHistoryDay(dayStart, selectedDayStart, todayStart)
+            val dayColor = if (isHighlighted) colors.primaryContainer else colors.surface
+            val textColor = if (isHighlighted) colors.onPrimaryContainer else colors.onSurface
             Column(
                 Modifier.weight(1f).clip(RoundedCornerShape(13.dp)).background(dayColor)
                     .clickable { onSelectDay(if (isSelected) null else dayStart) }
                     .padding(vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(label, color = if (isSelected || isToday) colors.onPrimaryContainer else colors.onSurfaceVariant, fontSize = 10.sp)
+                Text(label, color = if (isHighlighted) colors.onPrimaryContainer else colors.onSurfaceVariant, fontSize = 10.sp)
                 Text("${day.get(Calendar.DAY_OF_MONTH)}", Modifier.padding(top = 4.dp), color = textColor, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 if (workoutCount > 0) {
-                    Text("$workoutCount", Modifier.padding(top = 3.dp), color = if (isSelected || isToday) colors.onPrimaryContainer else colors.primary, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text("$workoutCount", Modifier.padding(top = 3.dp), color = if (isHighlighted) colors.onPrimaryContainer else colors.primary, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 } else {
                     Icon(Icons.Default.Circle, null, Modifier.padding(top = 5.dp).size(7.dp), tint = colors.outline)
                 }

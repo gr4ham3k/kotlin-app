@@ -67,6 +67,9 @@ internal fun historyDayStart(timestamp: Long): Long = Calendar.getInstance().app
 internal fun historyForDay(history: List<WorkoutHistoryEntry>, dayStart: Long): List<WorkoutHistoryEntry> =
     history.filter { historyDayStart(it.completedAt) == dayStart }
 
+internal fun isHighlightedHistoryDay(dayStart: Long, selectedDayStart: Long?, todayStart: Long): Boolean =
+    selectedDayStart?.let { it == dayStart } ?: (dayStart == todayStart)
+
 internal fun groupHistoryByDay(history: List<WorkoutHistoryEntry>): List<Pair<Long, List<WorkoutHistoryEntry>>> =
     history.sortedByDescending { it.completedAt }
         .groupBy { historyDayStart(it.completedAt) }

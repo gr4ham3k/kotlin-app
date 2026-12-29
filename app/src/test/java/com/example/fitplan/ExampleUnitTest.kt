@@ -85,4 +85,13 @@ class ExampleUnitTest {
 
         assertEquals(listOf(first, second), historyForDay(history, historyDayStart(today.timeInMillis)))
     }
+
+    @Test
+    fun selectedDayHighlightReplacesTodayHighlight() {
+        val today = 100L
+        val selected = 200L
+        assertTrue(isHighlightedHistoryDay(today, null, today))
+        assertFalse(isHighlightedHistoryDay(today, selected, today))
+        assertTrue(isHighlightedHistoryDay(selected, selected, today))
+    }
 }
