@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.sp
 import java.util.Calendar
 
 @Composable
-internal fun StatsScreen(history: List<WorkoutHistoryEntry>, onHistory: () -> Unit, onSettings: () -> Unit) {
+internal fun StatsScreen(history: List<WorkoutHistoryEntry>, onHistory: () -> Unit, onOpenHistory: (WorkoutHistoryEntry) -> Unit, onSettings: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val (weekStart, weekEnd) = currentWeekBounds()
     val weekCount = history.count { it.completedAt in weekStart until weekEnd }
@@ -50,7 +50,9 @@ internal fun StatsScreen(history: List<WorkoutHistoryEntry>, onHistory: () -> Un
                 SectionHeading("Ostatnie treningi", "Zobacz wszystkie", onHistory, Modifier.padding(top = 23.dp, bottom = 10.dp))
             }
             if (history.isEmpty()) item { EmptyCard("Statystyki pojawią się po ukończeniu pierwszego treningu.") }
-            itemsIndexed(history.reversed().take(5)) { _, entry -> HistoryCard(entry, Modifier.padding(bottom = 8.dp)) }
+            itemsIndexed(history.sortedByDescending { it.completedAt }.take(5)) { _, entry ->
+                HistoryCard(entry, Modifier.padding(bottom = 8.dp), onClick = { onOpenHistory(entry) })
+            }
         }
     }
 }

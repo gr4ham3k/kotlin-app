@@ -75,7 +75,7 @@ W ustawieniach można zmienić motyw oraz jednostki używane przy generowaniu no
 
 Firebase AI Logic nie umieszcza klucza Gemini w kodzie aplikacji. Wariant debug używa tokenu testowego App Check; ten token wystarcza do lokalnego testu i sam nie wymaga SHA-256. Wariant release korzysta z Play Integrity. Przed jego użyciem skonfiguruj Play Integrity w Firebase Console i Google Play Console oraz zarejestruj SHA-256 certyfikatu release.
 
-Opis żądania treningowego jest przesyłany do usługi Gemini w celu wygenerowania planu. Ostatni wygenerowany plan, historia ukończonych treningów i bieżąca sesja treningu są przechowywane lokalnie w prywatnym katalogu aplikacji. Po opuszczeniu treningu albo ponownym uruchomieniu aplikacji można wznowić tę samą sesję. Czas treningu w historii jest mierzony od rozpoczęcia do zakończenia sesji.
+Opis żądania treningowego jest przesyłany do usługi Gemini w celu wygenerowania planu. Ostatni wygenerowany plan, historia ukończonych treningów i bieżąca sesja treningu są przechowywane lokalnie jako JSON w SharedPreferences, w prywatnym katalogu aplikacji. Aplikacja nie korzysta z osobnej bazy danych. Historia jest grupowana według dni. Nowe wpisy przechowują kopię planu, dzięki czemu można otworzyć szczegóły i powtórzyć trening. Wpisy z poprzednich wersji nie zawierają planu. Po opuszczeniu treningu albo ponownym uruchomieniu aplikacji można wznowić tę samą sesję. Czas treningu w historii jest mierzony od rozpoczęcia do zakończenia sesji.
 
 ## Główne pliki
 

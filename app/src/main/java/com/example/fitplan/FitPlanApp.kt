@@ -45,6 +45,8 @@ internal fun FitPlanApp(prefs: android.content.SharedPreferences) {
     var hasPlan by remember { mutableStateOf(restoredPlan != null) }
     var saved by remember { mutableStateOf(prefs.getBoolean("saved", false) && restoredPlan != null) }
     var history by remember { mutableStateOf(planRepository.readHistory()) }
+    var selectedHistoryEntry by remember { mutableStateOf<WorkoutHistoryEntry?>(null) }
+    var historyDetailOrigin by remember { mutableStateOf(Page.PLANS) }
     var darkTheme by remember { mutableStateOf(prefs.getBoolean("darkTheme", true)) }
     var metric by remember { mutableStateOf(prefs.getBoolean("metric", true)) }
     var exerciseIndex by remember { mutableIntStateOf(if (canRestoreSession) restoredSession!!.exerciseIndex else 0) }
@@ -63,6 +65,12 @@ internal fun FitPlanApp(prefs: android.content.SharedPreferences) {
     var generating by remember { mutableStateOf(false) }
     var generationError by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf("") }
+
+    val openHistoryEntry: (WorkoutHistoryEntry) -> Unit = { entry ->
+        selectedHistoryEntry = entry
+        historyDetailOrigin = page
+        page = Page.HISTORY_DETAIL
+    }
 
     LaunchedEffect(timerRunning, timerSeconds) {
         if (timerRunning && timerSeconds > 0) {
@@ -126,7 +134,7 @@ internal fun FitPlanApp(prefs: android.content.SharedPreferences) {
         val colors = MaterialTheme.colorScheme
         Scaffold(
             containerColor = colors.background,
-            bottomBar = { if (page != Page.WORKOUT) BottomNavigationBar(page) { page = it } },
+            bottomBar = { if (page != Page.WORKOUT && page != Page.HISTORY_DETAIL) BottomNavigationBar(page) { page = it } },
         ) { insets ->
             Box(Modifier.fillMaxSize().padding(insets)) {
                 when (page) {
@@ -190,7 +198,7 @@ internal fun FitPlanApp(prefs: android.content.SharedPreferences) {
                                 val elapsed = elapsedBeforeCurrentSegment +
                                     if (workoutSegmentStartedAt > 0L) now - workoutSegmentStartedAt else 0L
                                 val minutes = (elapsed / 60_000L).toInt().coerceAtLeast(1)
-                                history = history + WorkoutHistoryEntry(now, minutes, plan.title)
+                                history = history + WorkoutHistoryEntry(now, minutes, plan.title, plan)
                                 planRepository.saveHistory(history)
                                 planRepository.clearWorkoutSession()
                                 hasActiveSession = false
@@ -226,13 +234,48 @@ internal fun FitPlanApp(prefs: android.content.SharedPreferences) {
                         onOpenPlan = { if (hasPlan) page = Page.PLAN else page = Page.HOME },
                         onStart = { if (hasPlan) { if (hasActiveSession) resumeWorkout() else startNewWorkout() } else page = Page.HOME },
                         onCreate = { page = Page.HOME },
+                        onOpenHistory = openHistoryEntry,
                     )
-                    Page.STATS -> StatsScreen(history, onHistory = { page = Page.PLANS }, onSettings = { page = Page.SETTINGS })
+                    Page.STATS -> StatsScreen(
+                        history,
+                        onHistory = { page = Page.PLANS },
+                        onOpenHistory = openHistoryEntry,
+                        onSettings = { page = Page.SETTINGS },
+                    )
                     Page.SETTINGS -> SettingsScreen(
                         darkTheme, { darkTheme = it; prefs.edit().putBoolean("darkTheme", it).apply() },
                         metric, { metric = it; prefs.edit().putBoolean("metric", it).apply() },
                         onBack = { page = Page.HOME },
                     )
+                    Page.HISTORY_DETAIL -> selectedHistoryEntry?.let { entry ->
+                        WorkoutHistoryDetailScreen(
+                            entry = entry,
+                            hasActiveSession = hasActiveSession,
+                            onBack = { selectedHistoryEntry = null; page = historyDetailOrigin },
+                            onRepeat = {
+                                val historicalPlan = entry.plan
+                                if (historicalPlan != null) {
+                                    plan = historicalPlan
+                                    hasPlan = true
+                                    saved = false
+                                    prompt = historicalPlan.prompt
+                                    prefs.edit().putString("prompt", historicalPlan.prompt).putBoolean("saved", false).apply()
+                                    planRepository.savePlan(historicalPlan)
+                                    planRepository.clearWorkoutSession()
+                                    exerciseIndex = 0
+                                    completedSets = emptySet()
+                                    timerSeconds = historicalPlan.exercises.firstOrNull()?.rest ?: 0
+                                    timerRunning = false
+                                    elapsedBeforeCurrentSegment = 0L
+                                    workoutSegmentStartedAt = System.currentTimeMillis()
+                                    hasActiveSession = true
+                                    selectedHistoryEntry = null
+                                    message = "Powtarzasz trening z historii"
+                                    page = Page.WORKOUT
+                                }
+                            },
+                        )
+                    } ?: run { page = Page.PLANS }
                 }
                 if (message.isNotBlank()) Snackbar(Modifier.align(Alignment.BottomCenter).padding(16.dp), containerColor = colors.inverseSurface, contentColor = colors.inverseOnSurface) { Text(message) }
             }

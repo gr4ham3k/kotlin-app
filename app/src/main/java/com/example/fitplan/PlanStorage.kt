@@ -25,22 +25,44 @@ internal fun currentWeekBounds(now: Long = System.currentTimeMillis()): Pair<Lon
     return start.timeInMillis to end.timeInMillis
 }
 
+internal fun historyDayStart(timestamp: Long): Long = Calendar.getInstance().apply {
+    timeInMillis = timestamp
+    set(Calendar.HOUR_OF_DAY, 0)
+    set(Calendar.MINUTE, 0)
+    set(Calendar.SECOND, 0)
+    set(Calendar.MILLISECOND, 0)
+}.timeInMillis
+
+internal fun groupHistoryByDay(history: List<WorkoutHistoryEntry>): List<Pair<Long, List<WorkoutHistoryEntry>>> =
+    history.sortedByDescending { it.completedAt }
+        .groupBy { historyDayStart(it.completedAt) }
+        .toSortedMap(reverseOrder())
+        .toList()
+
+internal fun historyDayLabel(dayStart: Long, now: Long = System.currentTimeMillis()): String {
+    val todayStart = historyDayStart(now)
+    val yesterdayStart = Calendar.getInstance().apply {
+        timeInMillis = todayStart
+        add(Calendar.DAY_OF_YEAR, -1)
+    }.timeInMillis
+    val locale = Locale.forLanguageTag("pl-PL")
+    val date = SimpleDateFormat("d MMMM", locale).format(Date(dayStart))
+    val weekday = SimpleDateFormat("EEEE", locale).format(Date(dayStart)).replaceFirstChar { it.uppercase(locale) }
+    return when (dayStart) {
+        todayStart -> "Dzisiaj, $date"
+        yesterdayStart -> "Wczoraj, $date"
+        else -> "$weekday, $date ${SimpleDateFormat("yyyy", locale).format(Date(dayStart))}"
+    }
+}
+
 internal class WorkoutPlanRepository(private val preferences: android.content.SharedPreferences) {
     fun readPlan(): Plan? = try {
         val json = preferences.getString("currentPlan", null)?.let(::JSONObject) ?: return null
-        val array = json.getJSONArray("exercises")
-        val exercises = (0 until array.length()).map { index ->
-            val item = array.getJSONObject(index)
-            Exercise(item.getString("name"), item.getString("detail"), item.getInt("sets"), item.getString("reps"), item.getInt("rest"), item.getString("description"))
-        }
-        Plan(json.getString("title"), json.getString("goal"), json.getString("level"), json.getInt("minutes"), json.getString("prompt"), exercises)
+        parsePlan(json)
     } catch (_: Exception) { null }
 
     fun savePlan(plan: Plan) {
-        val exercises = JSONArray()
-        plan.exercises.forEach { exercises.put(JSONObject().put("name", it.name).put("detail", it.detail).put("sets", it.sets).put("reps", it.reps).put("rest", it.rest).put("description", it.description)) }
-        val json = JSONObject().put("title", plan.title).put("goal", plan.goal).put("level", plan.level).put("minutes", plan.minutes).put("prompt", plan.prompt).put("exercises", exercises)
-        preferences.edit().putString("currentPlan", json.toString()).apply()
+        preferences.edit().putString("currentPlan", plan.toJson().toString()).apply()
     }
 
     fun readHistory(): List<WorkoutHistoryEntry> = try {
@@ -48,7 +70,12 @@ internal class WorkoutPlanRepository(private val preferences: android.content.Sh
         (0 until array.length()).mapNotNull { index ->
             val value = array.get(index)
             when (value) {
-                is JSONObject -> WorkoutHistoryEntry(value.getLong("completedAt"), value.getInt("durationMinutes"), value.optString("planTitle", "Trening"))
+                is JSONObject -> WorkoutHistoryEntry(
+                    completedAt = value.getLong("completedAt"),
+                    durationMinutes = value.getInt("durationMinutes"),
+                    planTitle = value.optString("planTitle", "Trening"),
+                    plan = value.optJSONObject("plan")?.let { planJson -> runCatching { parsePlan(planJson) }.getOrNull() },
+                )
                 is Number -> WorkoutHistoryEntry(value.toLong(), 0, "Trening")
                 else -> null
             }
@@ -57,8 +84,53 @@ internal class WorkoutPlanRepository(private val preferences: android.content.Sh
 
     fun saveHistory(history: List<WorkoutHistoryEntry>) {
         val array = JSONArray()
-        history.forEach { array.put(JSONObject().put("completedAt", it.completedAt).put("durationMinutes", it.durationMinutes).put("planTitle", it.planTitle)) }
+        history.forEach { entry ->
+            val json = JSONObject()
+                .put("completedAt", entry.completedAt)
+                .put("durationMinutes", entry.durationMinutes)
+                .put("planTitle", entry.planTitle)
+            entry.plan?.let { json.put("plan", it.toJson()) }
+            array.put(json)
+        }
         preferences.edit().putString("history", array.toString()).apply()
+    }
+
+    private fun parsePlan(json: JSONObject): Plan {
+        val exercises = json.getJSONArray("exercises").let { array ->
+            (0 until array.length()).map { index ->
+                val item = array.getJSONObject(index)
+                Exercise(
+                    item.getString("name"), item.getString("detail"), item.getInt("sets"),
+                    item.getString("reps"), item.getInt("rest"), item.getString("description"),
+                )
+            }
+        }
+        return Plan(
+            json.getString("title"), json.getString("goal"), json.getString("level"),
+            json.getInt("minutes"), json.getString("prompt"), exercises,
+        )
+    }
+
+    private fun Plan.toJson(): JSONObject {
+        val exercises = JSONArray()
+        this.exercises.forEach { exercise ->
+            exercises.put(
+                JSONObject()
+                    .put("name", exercise.name)
+                    .put("detail", exercise.detail)
+                    .put("sets", exercise.sets)
+                    .put("reps", exercise.reps)
+                    .put("rest", exercise.rest)
+                    .put("description", exercise.description)
+            )
+        }
+        return JSONObject()
+            .put("title", title)
+            .put("goal", goal)
+            .put("level", level)
+            .put("minutes", minutes)
+            .put("prompt", prompt)
+            .put("exercises", exercises)
     }
 
     fun readWorkoutSession(): WorkoutSession? = try {
