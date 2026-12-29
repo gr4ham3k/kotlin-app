@@ -37,6 +37,9 @@ internal fun PlanScreen(plan: Plan, saved: Boolean, hasActiveSession: Boolean, o
                     Column(Modifier.weight(1f)) {
                         Text(plan.title, color = colors.onBackground, fontSize = 26.sp, lineHeight = 31.sp, fontWeight = FontWeight.Bold)
                         Text("Dopasowany do Twojego celu", Modifier.padding(top = 4.dp), color = colors.onSurfaceVariant, fontSize = 13.sp)
+                        plan.metricUnits?.let { metric ->
+                            Text("Jednostki planu: ${workoutUnitExamples(metric)}", Modifier.padding(top = 3.dp), color = colors.primary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        }
                     }
                     IconButton(onClick = onSave) { Icon(if (saved) Icons.Default.Favorite else Icons.Default.FavoriteBorder, if (saved) "Usuń z zapisanych" else "Zapisz plan", tint = colors.primary) }
                 }
@@ -80,6 +83,7 @@ internal fun ExercisePlanCard(index: Int, exercise: Exercise) {
                 Text(exercise.name, color = colors.onSurface, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 Text(exercise.detail, Modifier.padding(top = 3.dp), color = colors.onSurfaceVariant, fontSize = 12.sp, lineHeight = 16.sp)
                 Text("${setCountLabel(exercise.sets)}  ·  ${exercise.reps}", Modifier.padding(top = 7.dp), color = colors.onSurface, fontSize = 11.sp)
+                exercise.load?.let { Text("Obciążenie startowe: $it", Modifier.padding(top = 3.dp), color = colors.primary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
                 Text("Odpoczynek ${exercise.rest} s", Modifier.padding(top = 3.dp), color = colors.primary, fontSize = 11.sp)
             }
         }
@@ -117,6 +121,7 @@ internal fun WorkoutScreen(exercise: Exercise, index: Int, total: Int, checked: 
                 Text(exercise.name, Modifier.padding(top = 5.dp), color = colors.onSurface, fontSize = 27.sp, fontWeight = FontWeight.Bold)
                 Text(exercise.description, Modifier.padding(top = 8.dp), color = colors.onSurfaceVariant, fontSize = 13.sp, lineHeight = 19.sp)
                 Text("${setCountLabel(exercise.sets)}  ·  ${exercise.reps}", Modifier.padding(top = 14.dp), color = colors.primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                exercise.load?.let { Text("Obciążenie startowe: $it", Modifier.padding(top = 5.dp), color = colors.primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 5.dp), verticalAlignment = Alignment.CenterVertically) {

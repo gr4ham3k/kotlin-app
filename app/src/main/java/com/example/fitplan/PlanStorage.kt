@@ -139,12 +139,14 @@ internal class WorkoutPlanRepository(private val preferences: android.content.Sh
                 Exercise(
                     item.getString("name"), item.getString("detail"), item.getInt("sets"),
                     item.getString("reps"), item.getInt("rest"), item.getString("description"),
+                    load = item.optString("load").takeIf { item.has("load") && it.isNotBlank() },
                 )
             }
         }
         return Plan(
             json.getString("title"), json.getString("goal"), json.getString("level"),
             json.getInt("minutes"), json.getString("prompt"), exercises,
+            metricUnits = if (json.has("metricUnits") && !json.isNull("metricUnits")) json.optBoolean("metricUnits") else null,
         )
     }
 
@@ -159,6 +161,7 @@ internal class WorkoutPlanRepository(private val preferences: android.content.Sh
                     .put("reps", exercise.reps)
                     .put("rest", exercise.rest)
                     .put("description", exercise.description)
+                    .apply { exercise.load?.let { put("load", it) } }
             )
         }
         return JSONObject()
@@ -168,6 +171,7 @@ internal class WorkoutPlanRepository(private val preferences: android.content.Sh
             .put("minutes", minutes)
             .put("prompt", prompt)
             .put("exercises", exercises)
+            .apply { metricUnits?.let { put("metricUnits", it) } }
     }
 
     fun readWorkoutSession(): WorkoutSession? = try {

@@ -95,7 +95,7 @@ private fun SettingsUnitChoice(metric: Boolean, onMetric: (Boolean) -> Unit) {
         Icon(Icons.Default.Straighten, null, tint = colors.primary, modifier = Modifier.size(21.dp))
         Column(Modifier.padding(start = 12.dp).weight(1f)) {
             Text("Jednostki treningowe", color = colors.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-            Text("Dla nowych planów", color = colors.onSurfaceVariant, fontSize = 11.sp)
+            Text("Nowe plany AI: ${workoutUnitExamples(metric)}", color = colors.onSurfaceVariant, fontSize = 11.sp)
         }
         Box {
             OutlinedButton(onClick = { expanded = true }, shape = RoundedCornerShape(12.dp)) {

@@ -94,4 +94,12 @@ class ExampleUnitTest {
         assertFalse(isHighlightedHistoryDay(today, selected, today))
         assertTrue(isHighlightedHistoryDay(selected, selected, today))
     }
+
+    @Test
+    fun unitPreferenceChangesInstructionsForNewPlans() {
+        assertEquals("kg, km, cm", workoutUnitExamples(true))
+        assertEquals("lb, mi, ft/in", workoutUnitExamples(false))
+        assertTrue(workoutUnitInstruction(true).contains("startowe w kg"))
+        assertTrue(workoutUnitInstruction(false).contains("startowe w lb"))
+    }
 }

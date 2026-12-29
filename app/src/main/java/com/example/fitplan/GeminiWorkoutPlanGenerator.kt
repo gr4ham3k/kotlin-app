@@ -41,6 +41,7 @@ internal class GeminiWorkoutPlanGenerator {
                         "summary" to Schema.string(),
                         "sets" to Schema.integer(),
                         "reps" to Schema.string(),
+                        "load" to Schema.string(),
                         "restSeconds" to Schema.integer(),
                         "instructions" to Schema.string(),
                     )
@@ -57,11 +58,11 @@ internal class GeminiWorkoutPlanGenerator {
         generationConfig = generationConfig {
             responseMimeType = "application/json"
             responseSchema = planSchema
-            maxOutputTokens = 900
+            maxOutputTokens = 1200
         },
     )
 
-    suspend fun generate(description: String, units: String): Plan {
+    suspend fun generate(description: String, metric: Boolean): Plan {
         val requestedCount = requestedExerciseCount(description)
         val countInstruction = if (requestedCount != null) {
             "Użytkownik prosi o dokładnie $requestedCount ćwiczeń. Zwróć dokładnie $requestedCount obiektów w tablicy exercises."
@@ -73,9 +74,11 @@ internal class GeminiWorkoutPlanGenerator {
             Zwróć wyłącznie JSON zgodny z podanym schematem.
             Opis użytkownika: "$description".
             Dobierz cel, poziom i czas na podstawie opisu. Jeśli czas nie został podany, przyjmij 30 minut.
-            Przy wartościach wagi, odległości i wzrostu używaj systemu jednostek: $units.
+            ${workoutUnitInstruction(metric)}
             $countInstruction Dobierz ćwiczenia do celu, czasu i sprzętu z opisu.
-            Dla każdego ćwiczenia podaj krótkie podsumowanie (maks. 10 słów), instrukcję techniczną (maks. 20 słów), 1–4 serie,
+            Dla każdego ćwiczenia zwróć pole load z proponowanym obciążeniem startowym albo informacją „Masa ciała” / „Bez dodatkowego obciążenia”.
+            W instrukcji technicznej zaznacz, że obciążenie jest orientacyjne i należy je zmniejszyć, jeśli utrudnia poprawną technikę.
+            Podaj krótkie podsumowanie (maks. 10 słów), instrukcję techniczną (maks. 20 słów), 1–4 serie,
             powtórzenia albo czas trwania oraz odpoczynek 15–180 sekund.
             Upewnij się, że łączny czas planu jest możliwy do wykonania w podanym czasie.
             Nie dodawaj diagnoz medycznych ani porad dotyczących leczenia. Jeśli opis prosi o coś
@@ -98,7 +101,7 @@ internal class GeminiWorkoutPlanGenerator {
         }
         val text = response.text
             ?: throw IllegalStateException("Model nie zwrócił planu treningowego.")
-        return parsePlan(text, description, requestedCount)
+        return parsePlan(text, description, requestedCount, metric)
     }
 
     private fun Exception.isTransientModelError(): Boolean {
@@ -115,7 +118,7 @@ internal class GeminiWorkoutPlanGenerator {
         return false
     }
 
-    private fun parsePlan(raw: String, prompt: String, requestedCount: Int?): Plan {
+    private fun parsePlan(raw: String, prompt: String, requestedCount: Int?, metric: Boolean): Plan {
         val json = JSONObject(raw)
         val exercisesJson = json.getJSONArray("exercises")
         require(exercisesJson.length() in 1..10) { "AI zwróciło nieprawidłową liczbę ćwiczeń." }
@@ -128,10 +131,11 @@ internal class GeminiWorkoutPlanGenerator {
             val name = item.getString("name").trim()
             val detail = item.getString("summary").trim()
             val reps = item.getString("reps").trim()
+            val load = item.getString("load").trim()
             val instructions = item.getString("instructions").trim()
             val sets = item.getInt("sets")
             val rest = item.getInt("restSeconds")
-            require(name.isNotBlank() && detail.isNotBlank() && reps.isNotBlank() && instructions.isNotBlank()) {
+            require(name.isNotBlank() && detail.isNotBlank() && reps.isNotBlank() && load.isNotBlank() && instructions.isNotBlank()) {
                 "AI zwróciło puste dane ćwiczenia. Spróbuj ponownie."
             }
             require(sets in 1..4 && rest in 15..180) { "AI zwróciło nieprawidłowe parametry ćwiczenia." }
@@ -142,6 +146,7 @@ internal class GeminiWorkoutPlanGenerator {
                 reps = reps.take(40),
                 rest = rest,
                 description = instructions.take(300),
+                load = load.take(60),
             )
         }
 
@@ -152,6 +157,7 @@ internal class GeminiWorkoutPlanGenerator {
             minutes = json.optInt("minutes", 30).coerceIn(10, 120),
             prompt = prompt,
             exercises = exercises,
+            metricUnits = metric,
         )
     }
 }

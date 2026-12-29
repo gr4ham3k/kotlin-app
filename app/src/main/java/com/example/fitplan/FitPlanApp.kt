@@ -153,8 +153,7 @@ internal fun FitPlanApp(prefs: android.content.SharedPreferences) {
                                 scope.launch {
                                     try {
                                         check(FirebaseApp.getApps(context).isNotEmpty()) { "Skonfiguruj Firebase: dodaj app/google-services.json i włącz Firebase AI Logic. Instrukcja jest w README.md." }
-                                        val unitDescription = if (metric) "metrycznego (kg, km, cm)" else "imperialnego (lb, mi, ft/in)"
-                                        val generated = generator.generate(prompt, unitDescription)
+                                        val generated = generator.generate(prompt, metric)
                                         plan = generated; hasPlan = true; saved = false
                                         hasActiveSession = false
                                         planRepository.clearWorkoutSession()
