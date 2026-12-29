@@ -17,7 +17,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
@@ -37,7 +36,7 @@ internal fun HomeScreen(
                 Text(todayLabel(), color = colors.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
                 Text("Cześć! Gotowy na trening?", Modifier.padding(top = 7.dp, bottom = 18.dp), color = colors.onBackground, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold)
                 Card(shape = RoundedCornerShape(26.dp), colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant)) {
-                    Column(Modifier.background(Brush.linearGradient(listOf(Color(0xFF2A2139), colors.surfaceVariant))).padding(18.dp)) {
+                    Column(Modifier.background(Brush.linearGradient(listOf(colors.surfaceVariant, colors.surface))).padding(18.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.AutoAwesome, null, tint = colors.primary, modifier = Modifier.size(17.dp))
                             Text("  PLANER AI", color = colors.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
