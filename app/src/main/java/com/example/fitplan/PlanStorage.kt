@@ -177,25 +177,59 @@ internal class WorkoutPlanRepository(private val preferences: android.content.Sh
     fun readWorkoutSession(): WorkoutSession? = try {
         val json = preferences.getString("activeWorkout", null)?.let(::JSONObject) ?: return null
         val setsJson = json.getJSONArray("completedSets")
+        val exerciseIndex = json.getInt("exerciseIndex").coerceAtLeast(0)
+        val completedSets = (0 until setsJson.length()).map { setsJson.getInt(it) }.toSet()
+        val completedSetsByExercise = json.optJSONObject("completedSetsByExercise")?.let { values ->
+            buildMap {
+                val keys = values.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    val index = key.toIntOrNull() ?: continue
+                    val setArray = values.optJSONArray(key) ?: continue
+                    put(index, (0 until setArray.length()).map { setArray.getInt(it) }.toSet())
+                }
+            }
+        }.orEmpty() + (exerciseIndex to completedSets)
+        val timerSeconds = json.getInt("timerSeconds").coerceAtLeast(0)
+        val timerSecondsByExercise = json.optJSONObject("timerSecondsByExercise")?.let { values ->
+            buildMap {
+                val keys = values.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    val index = key.toIntOrNull() ?: continue
+                    put(index, values.optInt(key).coerceAtLeast(0))
+                }
+            }
+        }.orEmpty() + (exerciseIndex to timerSeconds)
         WorkoutSession(
-            exerciseIndex = json.getInt("exerciseIndex").coerceAtLeast(0),
-            completedSets = (0 until setsJson.length()).map { setsJson.getInt(it) }.toSet(),
-            timerSeconds = json.getInt("timerSeconds").coerceAtLeast(0),
+            exerciseIndex = exerciseIndex,
+            completedSets = completedSets,
+            timerSeconds = timerSeconds,
             elapsedMillis = if (json.has("elapsedMillis")) {
                 json.getLong("elapsedMillis").coerceAtLeast(0L)
             } else {
                 (System.currentTimeMillis() - json.optLong("workoutStartedAt", System.currentTimeMillis())).coerceAtLeast(0L)
             },
+            completedSetsByExercise = completedSetsByExercise,
+            timerSecondsByExercise = timerSecondsByExercise,
         )
     } catch (_: Exception) { null }
 
     fun saveWorkoutSession(session: WorkoutSession) {
         val sets = JSONArray()
         session.completedSets.sorted().forEach(sets::put)
+        val allSets = JSONObject()
+        session.completedSetsByExercise.forEach { (index, values) ->
+            allSets.put(index.toString(), JSONArray().also { array -> values.sorted().forEach(array::put) })
+        }
+        val allTimers = JSONObject()
+        session.timerSecondsByExercise.forEach { (index, seconds) -> allTimers.put(index.toString(), seconds.coerceAtLeast(0)) }
         val json = JSONObject()
             .put("exerciseIndex", session.exerciseIndex)
             .put("completedSets", sets)
             .put("timerSeconds", session.timerSeconds)
+            .put("completedSetsByExercise", allSets)
+            .put("timerSecondsByExercise", allTimers)
             .put("elapsedMillis", session.elapsedMillis.coerceAtLeast(0L))
         preferences.edit().putString("activeWorkout", json.toString()).apply()
     }

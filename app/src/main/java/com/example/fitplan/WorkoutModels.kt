@@ -29,6 +29,8 @@ internal data class WorkoutSession(
     val completedSets: Set<Int>,
     val timerSeconds: Int,
     val elapsedMillis: Long,
+    val completedSetsByExercise: Map<Int, Set<Int>> = mapOf(exerciseIndex to completedSets),
+    val timerSecondsByExercise: Map<Int, Int> = mapOf(exerciseIndex to timerSeconds),
 )
 internal enum class Page { HOME, PLAN, WORKOUT, PLANS, STATS, SETTINGS, HISTORY_DETAIL }
 

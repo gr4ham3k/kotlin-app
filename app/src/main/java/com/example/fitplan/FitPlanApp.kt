@@ -58,7 +58,13 @@ internal fun FitPlanApp(prefs: android.content.SharedPreferences) {
             } else emptySet()
         )
     }
+    var completedSetsByExercise by remember {
+        mutableStateOf(if (canRestoreSession) restoredSession!!.completedSetsByExercise else emptyMap())
+    }
     var timerSeconds by remember { mutableIntStateOf(if (canRestoreSession) restoredSession!!.timerSeconds else 0) }
+    var timerSecondsByExercise by remember {
+        mutableStateOf(if (canRestoreSession) restoredSession!!.timerSecondsByExercise else emptyMap())
+    }
     var timerRunning by remember { mutableStateOf(false) }
     var elapsedBeforeCurrentSegment by remember { mutableLongStateOf(if (canRestoreSession) restoredSession!!.elapsedMillis else 0L) }
     var workoutSegmentStartedAt by remember { mutableLongStateOf(0L) }
@@ -88,7 +94,11 @@ internal fun FitPlanApp(prefs: android.content.SharedPreferences) {
             val elapsed = elapsedBeforeCurrentSegment +
                 if (workoutSegmentStartedAt > 0L) System.currentTimeMillis() - workoutSegmentStartedAt else 0L
             planRepository.saveWorkoutSession(
-                WorkoutSession(exerciseIndex, completedSets, timerSeconds, elapsed)
+                WorkoutSession(
+                    exerciseIndex, completedSets, timerSeconds, elapsed,
+                    completedSetsByExercise + (exerciseIndex to completedSets),
+                    timerSecondsByExercise + (exerciseIndex to timerSeconds),
+                )
             )
         }
     }
@@ -99,7 +109,11 @@ internal fun FitPlanApp(prefs: android.content.SharedPreferences) {
                 val elapsed = elapsedBeforeCurrentSegment +
                     if (workoutSegmentStartedAt > 0L) System.currentTimeMillis() - workoutSegmentStartedAt else 0L
                 planRepository.saveWorkoutSession(
-                    WorkoutSession(exerciseIndex, completedSets, timerSeconds, elapsed)
+                    WorkoutSession(
+                        exerciseIndex, completedSets, timerSeconds, elapsed,
+                        completedSetsByExercise + (exerciseIndex to completedSets),
+                        timerSecondsByExercise + (exerciseIndex to timerSeconds),
+                    )
                 )
             }
         }
@@ -109,7 +123,9 @@ internal fun FitPlanApp(prefs: android.content.SharedPreferences) {
     val startNewWorkout = {
         exerciseIndex = 0
         completedSets = emptySet()
+        completedSetsByExercise = emptyMap()
         timerSeconds = plan.exercises.firstOrNull()?.rest ?: 0
+        timerSecondsByExercise = plan.exercises.firstOrNull()?.let { mapOf(0 to it.rest) } ?: emptyMap()
         timerRunning = false
         elapsedBeforeCurrentSegment = 0L
         workoutSegmentStartedAt = System.currentTimeMillis()
@@ -177,7 +193,10 @@ internal fun FitPlanApp(prefs: android.content.SharedPreferences) {
                     Page.WORKOUT -> if (plan.exercises.isNotEmpty()) WorkoutScreen(
                         plan.exercises[exerciseIndex], exerciseIndex, plan.exercises.size, completedSets,
                         timerSeconds, timerRunning,
-                        onToggleSet = { i -> completedSets = if (i in completedSets) completedSets - i else completedSets + i },
+                        onToggleSet = { i ->
+                            completedSets = if (i in completedSets) completedSets - i else completedSets + i
+                            completedSetsByExercise = completedSetsByExercise + (exerciseIndex to completedSets)
+                        },
                         onTimer = {
                             if (timerRunning) timerRunning = false
                             else {
@@ -185,16 +204,28 @@ internal fun FitPlanApp(prefs: android.content.SharedPreferences) {
                                 timerRunning = true
                             }
                         },
-                        onResetTimer = { timerRunning = false; timerSeconds = plan.exercises[exerciseIndex].rest },
-                        onCompleteAllSets = { completedSets = (1..plan.exercises[exerciseIndex].sets).toSet() },
+                        onResetTimer = { timerRunning = false; timerSeconds = plan.exercises[exerciseIndex].rest; timerSecondsByExercise = timerSecondsByExercise + (exerciseIndex to timerSeconds) },
+                        onCompleteAllSets = { completedSets = (1..plan.exercises[exerciseIndex].sets).toSet(); completedSetsByExercise = completedSetsByExercise + (exerciseIndex to completedSets) },
+                        onPrevious = {
+                            if (exerciseIndex > 0) {
+                                completedSetsByExercise = completedSetsByExercise + (exerciseIndex to completedSets)
+                                timerSecondsByExercise = timerSecondsByExercise + (exerciseIndex to timerSeconds)
+                                timerRunning = false
+                                exerciseIndex--
+                                completedSets = completedSetsByExercise[exerciseIndex].orEmpty()
+                                timerSeconds = timerSecondsByExercise[exerciseIndex] ?: plan.exercises[exerciseIndex].rest
+                            }
+                        },
                         onNext = {
                             if (completedSets.size < plan.exercises[exerciseIndex].sets) {
                                 message = "Zaznacz serie albo wybierz „Zaznacz wszystkie”."
                             } else if (exerciseIndex < plan.exercises.lastIndex) {
+                                completedSetsByExercise = completedSetsByExercise + (exerciseIndex to completedSets)
+                                timerSecondsByExercise = timerSecondsByExercise + (exerciseIndex to timerSeconds)
                                 exerciseIndex++
-                                completedSets = emptySet()
+                                completedSets = completedSetsByExercise[exerciseIndex].orEmpty()
                                 timerRunning = false
-                                timerSeconds = plan.exercises[exerciseIndex].rest
+                                timerSeconds = timerSecondsByExercise[exerciseIndex] ?: plan.exercises[exerciseIndex].rest
                             }
                             else {
                                 val now = System.currentTimeMillis()
@@ -217,7 +248,7 @@ internal fun FitPlanApp(prefs: android.content.SharedPreferences) {
                                 System.currentTimeMillis() - workoutSegmentStartedAt
                             } else 0L
                             workoutSegmentStartedAt = 0L
-                            planRepository.saveWorkoutSession(WorkoutSession(exerciseIndex, completedSets, timerSeconds, elapsedBeforeCurrentSegment))
+                            planRepository.saveWorkoutSession(WorkoutSession(exerciseIndex, completedSets, timerSeconds, elapsedBeforeCurrentSegment, completedSetsByExercise + (exerciseIndex to completedSets), timerSecondsByExercise + (exerciseIndex to timerSeconds)))
                             hasActiveSession = true
                             page = Page.PLAN
                         },
@@ -227,7 +258,7 @@ internal fun FitPlanApp(prefs: android.content.SharedPreferences) {
                                 System.currentTimeMillis() - workoutSegmentStartedAt
                             } else 0L
                             workoutSegmentStartedAt = 0L
-                            planRepository.saveWorkoutSession(WorkoutSession(exerciseIndex, completedSets, timerSeconds, elapsedBeforeCurrentSegment))
+                            planRepository.saveWorkoutSession(WorkoutSession(exerciseIndex, completedSets, timerSeconds, elapsedBeforeCurrentSegment, completedSetsByExercise + (exerciseIndex to completedSets), timerSecondsByExercise + (exerciseIndex to timerSeconds)))
                             page = Page.SETTINGS
                         },
                     ) else page = Page.HOME

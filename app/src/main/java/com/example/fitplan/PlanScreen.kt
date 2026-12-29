@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -91,7 +92,7 @@ internal fun ExercisePlanCard(index: Int, exercise: Exercise) {
 }
 
 @Composable
-internal fun WorkoutScreen(exercise: Exercise, index: Int, total: Int, checked: Set<Int>, timer: Int, running: Boolean, onToggleSet: (Int) -> Unit, onTimer: () -> Unit, onResetTimer: () -> Unit, onCompleteAllSets: () -> Unit, onNext: () -> Unit, onPauseTimer: () -> Unit, onExit: () -> Unit, onSettings: () -> Unit) {
+internal fun WorkoutScreen(exercise: Exercise, index: Int, total: Int, checked: Set<Int>, timer: Int, running: Boolean, onToggleSet: (Int) -> Unit, onTimer: () -> Unit, onResetTimer: () -> Unit, onCompleteAllSets: () -> Unit, onPrevious: () -> Unit, onNext: () -> Unit, onPauseTimer: () -> Unit, onExit: () -> Unit, onSettings: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     var showExitConfirmation by remember { mutableStateOf(false) }
     val requestExit = {
@@ -151,14 +152,22 @@ internal fun WorkoutScreen(exercise: Exercise, index: Int, total: Int, checked: 
                 IconButton(onClick = onResetTimer, modifier = Modifier.size(44.dp)) { Icon(Icons.Default.RestartAlt, "Resetuj timer") }
             }
         }
-        Button(
-            onClick = onNext,
-            enabled = checked.size == exercise.sets,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp).height(51.dp),
-            shape = RoundedCornerShape(15.dp),
-        ) {
-            Text(if (index == total - 1) "Zakończ trening" else "Następne ćwiczenie", fontWeight = FontWeight.Bold)
-            Icon(if (index == total - 1) Icons.Default.Check else Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.padding(start = 7.dp))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (index > 0) {
+                OutlinedButton(onClick = onPrevious, modifier = Modifier.weight(0.85f).height(51.dp), shape = RoundedCornerShape(15.dp)) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, null)
+                    Text(" Wstecz", fontWeight = FontWeight.Bold)
+                }
+            }
+            Button(
+                onClick = onNext,
+                enabled = checked.size == exercise.sets,
+                modifier = Modifier.weight(1.15f).height(51.dp),
+                shape = RoundedCornerShape(15.dp),
+            ) {
+                Text(if (index == total - 1) "Zakończ trening" else "Następne ćwiczenie", fontWeight = FontWeight.Bold)
+                Icon(if (index == total - 1) Icons.Default.Check else Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.padding(start = 7.dp))
+            }
         }
     }
     if (showExitConfirmation) {
