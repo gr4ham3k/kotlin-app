@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 internal fun HomeScreen(
     prompt: String, onPrompt: (String) -> Unit, history: List<WorkoutHistoryEntry>, plan: Plan, hasPlan: Boolean,
-    hasActiveSession: Boolean, generating: Boolean, error: String?, onSettings: () -> Unit, onPlans: () -> Unit, onStart: () -> Unit, onGenerate: () -> Unit,
+    hasActiveSession: Boolean, generating: Boolean, error: String?, onSettings: () -> Unit, onPlans: () -> Unit, onStats: () -> Unit, onStart: () -> Unit, onGenerate: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     LazyColumn(contentPadding = PaddingValues(bottom = 22.dp)) {
@@ -75,7 +75,7 @@ internal fun HomeScreen(
             }
         }
         item {
-            SectionHeading("Twoja aktywność", "Szczegóły", onPlans, Modifier.padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 10.dp))
+            SectionHeading("Twoja aktywność", "Szczegóły", onStats, Modifier.padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 10.dp))
             Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 MetricCard(Icons.Default.TaskAlt, "${history.size}", "ukończonych treningów", Modifier.weight(1f))
                 MetricCard(Icons.Default.Schedule, formatHours(history.sumOf { it.durationMinutes }), "czasu treningu", Modifier.weight(1f))

@@ -145,7 +145,7 @@ internal fun FitPlanApp(prefs: android.content.SharedPreferences) {
                     Page.HOME -> HomeScreen(
                         prompt, { prompt = it.take(240); generationError = null }, history, plan, hasPlan,
                         hasActiveSession, generating, generationError,
-                        onSettings = { page = Page.SETTINGS }, onPlans = { page = Page.PLANS },
+                        onSettings = { page = Page.SETTINGS }, onPlans = { page = Page.PLANS }, onStats = { page = Page.STATS },
                         onStart = { if (!hasPlan || plan.exercises.isEmpty()) message = "Najpierw wygeneruj plan treningowy." else if (hasActiveSession) resumeWorkout() else startNewWorkout() },
                         onGenerate = {
                             if (prompt.isNotBlank() && !generating) {
