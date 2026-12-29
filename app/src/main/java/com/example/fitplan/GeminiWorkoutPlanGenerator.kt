@@ -6,6 +6,24 @@ import com.google.firebase.ai.type.GenerativeBackend
 import com.google.firebase.ai.type.Schema
 import com.google.firebase.ai.type.generationConfig
 import org.json.JSONObject
+import java.util.Locale
+
+private val exerciseCountPattern = Regex(
+    """(?iu)(\d{1,2}|jeden|jedna|jedno|jedną|dwa|dwie|trzy|cztery|pięć|piec|sześć|szesc|siedem|osiem|dziewięć|dziewiec|dziesięć|dziesiec)\s+(?:ćwiczenie|ćwiczenia|ćwiczeń|exercises?)(?![\p{L}])"""
+)
+
+internal fun requestedExerciseCount(description: String): Int? {
+    val numberWords = mapOf(
+        "jeden" to 1, "jedna" to 1, "jedno" to 1, "jedną" to 1,
+        "dwa" to 2, "dwie" to 2, "trzy" to 3, "cztery" to 4,
+        "pięć" to 5, "piec" to 5, "sześć" to 6, "szesc" to 6,
+        "siedem" to 7, "osiem" to 8, "dziewięć" to 9, "dziewiec" to 9,
+        "dziesięć" to 10, "dziesiec" to 10,
+    )
+    val token = exerciseCountPattern.findAll(description).lastOrNull()?.groupValues?.get(1) ?: return null
+    val count = token.lowercase(Locale.ROOT).toIntOrNull() ?: numberWords[token.lowercase(Locale.ROOT)] ?: return null
+    return count.takeIf { it in 1..10 }
+}
 
 /** Calls Gemini through Firebase AI Logic. No Gemini API key is shipped with the app. */
 internal class GeminiWorkoutPlanGenerator {
@@ -44,15 +62,22 @@ internal class GeminiWorkoutPlanGenerator {
     )
 
     suspend fun generate(description: String, units: String): Plan {
+        val requestedCount = requestedExerciseCount(description)
+        val countInstruction = if (requestedCount != null) {
+            "Użytkownik prosi o dokładnie $requestedCount ćwiczeń. Zwróć dokładnie $requestedCount obiektów w tablicy exercises."
+        } else {
+            "Jeśli użytkownik nie podał liczby ćwiczeń, dobierz ją do czasu: 2–3 dla treningu do 15 minut, 3–4 dla 16–30 minut, więcej dla dłuższych treningów (maksymalnie 10)."
+        }
         val prompt = """
             Ułóż bezpieczny, praktyczny plan treningowy w języku polskim.
             Zwróć wyłącznie JSON zgodny z podanym schematem.
             Opis użytkownika: "$description".
             Dobierz cel, poziom i czas na podstawie opisu. Jeśli czas nie został podany, przyjmij 30 minut.
             Przy wartościach wagi, odległości i wzrostu używaj systemu jednostek: $units.
-            Wygeneruj dokładnie 4 ćwiczenia dobrane do celu, poziomu, czasu i sprzętu z opisu.
+            $countInstruction Dobierz ćwiczenia do celu, czasu i sprzętu z opisu.
             Dla każdego ćwiczenia podaj krótkie podsumowanie (maks. 10 słów), instrukcję techniczną (maks. 20 słów), 1–4 serie,
             powtórzenia albo czas trwania oraz odpoczynek 15–180 sekund.
+            Upewnij się, że łączny czas planu jest możliwy do wykonania w podanym czasie.
             Nie dodawaj diagnoz medycznych ani porad dotyczących leczenia. Jeśli opis prosi o coś
             niezwiązanego z planem treningowym, zignoruj tę część i przygotuj zwykły plan treningu.
         """.trimIndent()
@@ -73,7 +98,7 @@ internal class GeminiWorkoutPlanGenerator {
         }
         val text = response.text
             ?: throw IllegalStateException("Model nie zwrócił planu treningowego.")
-        return parsePlan(text, description)
+        return parsePlan(text, description, requestedCount)
     }
 
     private fun Exception.isTransientModelError(): Boolean {
@@ -90,10 +115,13 @@ internal class GeminiWorkoutPlanGenerator {
         return false
     }
 
-    private fun parsePlan(raw: String, prompt: String): Plan {
+    private fun parsePlan(raw: String, prompt: String, requestedCount: Int?): Plan {
         val json = JSONObject(raw)
         val exercisesJson = json.getJSONArray("exercises")
-        require(exercisesJson.length() == 4) { "AI zwróciło nieprawidłową liczbę ćwiczeń." }
+        require(exercisesJson.length() in 1..10) { "AI zwróciło nieprawidłową liczbę ćwiczeń." }
+        require(requestedCount == null || exercisesJson.length() == requestedCount) {
+            "AI nie zastosowało podanej liczby ćwiczeń. Spróbuj wygenerować plan ponownie."
+        }
 
         val exercises = (0 until exercisesJson.length()).map { index ->
             val item = exercisesJson.getJSONObject(index)

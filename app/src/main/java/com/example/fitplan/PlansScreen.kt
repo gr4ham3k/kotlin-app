@@ -36,7 +36,7 @@ internal fun PlansScreen(plan: Plan, hasPlan: Boolean, saved: Boolean, history: 
                         Column(Modifier.padding(17.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.AutoAwesome, null, tint = colors.primary, modifier = Modifier.size(16.dp)); Text("  ${if (saved) "ZAPISANY PLAN" else "AKTUALNY PLAN"}", color = colors.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp) }
                             Text(plan.title, Modifier.padding(top = 9.dp), color = colors.onSurface, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                            Text("${plan.goal}  ·  ${plan.minutes} min  ·  ${plan.exercises.size} ćwiczenia", Modifier.padding(top = 4.dp), color = colors.onSurfaceVariant, fontSize = 12.sp)
+                            Text("${plan.goal}  ·  ${plan.minutes} min  ·  ${exerciseCountLabel(plan.exercises.size)}", Modifier.padding(top = 4.dp), color = colors.onSurfaceVariant, fontSize = 12.sp)
                             Row(Modifier.fillMaxWidth().padding(top = 15.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                                 OutlinedButton(onClick = onOpenPlan, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) { Text("Zobacz plan") }
                                 Button(onClick = onStart, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) { Icon(Icons.Default.PlayArrow, null); Text(if (hasActiveSession) " Wznów" else " Start") }

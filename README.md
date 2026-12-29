@@ -69,7 +69,7 @@ Do testów przez Android Studio wygodniej użyć przycisku **Run** — Logcat je
 
 ## Co robi generator
 
-Aplikacja wysyła do Gemini opis treningu i ustawiony system jednostek. Model dobiera cel, poziom i czas do opisu, a plan zwraca po polsku jako JSON. Aplikacja sprawdza liczbę ćwiczeń, serie i długość przerw, a dopiero potem pokazuje wynik. Jeśli odpowiedź jest niepoprawna albo Firebase nie jest skonfigurowany, ekran wyświetla błąd zamiast udawać, że plan został wygenerowany.
+Aplikacja wysyła do Gemini opis treningu i ustawiony system jednostek. Model dobiera cel, poziom i czas do opisu oraz respektuje podaną liczbę ćwiczeń; jeśli jej nie ma, dobiera liczbę do czasu treningu. Plan zwraca po polsku jako JSON. Aplikacja sprawdza liczbę ćwiczeń, serie i długość przerw, a dopiero potem pokazuje wynik. Jeśli odpowiedź jest niepoprawna albo Firebase nie jest skonfigurowany, ekran wyświetla błąd zamiast udawać, że plan został wygenerowany.
 
 W ustawieniach można zmienić motyw oraz jednostki używane przy generowaniu nowych planów. Aplikacja nie pokazuje przełączników przypomnień, bo nie ma jeszcze harmonogramu powiadomień.
 

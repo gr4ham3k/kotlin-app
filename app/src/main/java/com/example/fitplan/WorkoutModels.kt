@@ -11,5 +11,13 @@ internal data class WorkoutSession(
 )
 internal enum class Page { HOME, PLAN, WORKOUT, PLANS, STATS, SETTINGS }
 
+internal fun exerciseCountLabel(count: Int): String = when (count) {
+    1 -> "1 ćwiczenie"
+    in 2..4 -> "$count ćwiczenia"
+    else -> "$count ćwiczeń"
+}
+
+internal fun setCountLabel(count: Int): String = if (count == 1) "1 seria" else "$count serie"
+
 internal fun emptyPlan() = Plan("Brak wygenerowanego planu", "", "", 0, "", emptyList())
 

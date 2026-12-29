@@ -49,7 +49,7 @@ internal fun PlanScreen(plan: Plan, saved: Boolean, hasActiveSession: Boolean, o
                         }
                     }
                 }
-                SectionHeading("Plan ćwiczeń", "${plan.exercises.size} ćwiczenia")
+                SectionHeading("Plan ćwiczeń", exerciseCountLabel(plan.exercises.size))
             }
             itemsIndexed(plan.exercises) { index, exercise -> ExercisePlanCard(index, exercise) }
         }
@@ -71,7 +71,7 @@ internal fun ExercisePlanCard(index: Int, exercise: Exercise) {
             Column(Modifier.padding(start = 12.dp).weight(1f)) {
                 Text(exercise.name, color = colors.onSurface, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 Text(exercise.detail, Modifier.padding(top = 3.dp), color = colors.onSurfaceVariant, fontSize = 12.sp, lineHeight = 16.sp)
-                Text("${exercise.sets} serie  ·  ${exercise.reps}", Modifier.padding(top = 7.dp), color = colors.onSurface, fontSize = 11.sp)
+                Text("${setCountLabel(exercise.sets)}  ·  ${exercise.reps}", Modifier.padding(top = 7.dp), color = colors.onSurface, fontSize = 11.sp)
                 Text("Odpoczynek ${exercise.rest} s", Modifier.padding(top = 3.dp), color = colors.primary, fontSize = 11.sp)
             }
         }
@@ -108,7 +108,7 @@ internal fun WorkoutScreen(exercise: Exercise, index: Int, total: Int, checked: 
                 Text("ĆWICZENIE ${"%02d".format(index + 1)}", Modifier.padding(top = 18.dp), color = colors.onSurfaceVariant, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
                 Text(exercise.name, Modifier.padding(top = 5.dp), color = colors.onSurface, fontSize = 27.sp, fontWeight = FontWeight.Bold)
                 Text(exercise.description, Modifier.padding(top = 8.dp), color = colors.onSurfaceVariant, fontSize = 13.sp, lineHeight = 19.sp)
-                Text("${exercise.sets} serie  ·  ${exercise.reps}", Modifier.padding(top = 14.dp), color = colors.primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("${setCountLabel(exercise.sets)}  ·  ${exercise.reps}", Modifier.padding(top = 14.dp), color = colors.primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 5.dp), verticalAlignment = Alignment.CenterVertically) {
