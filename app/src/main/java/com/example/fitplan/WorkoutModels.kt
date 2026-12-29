@@ -7,7 +7,7 @@ internal data class WorkoutSession(
     val exerciseIndex: Int,
     val completedSets: Set<Int>,
     val timerSeconds: Int,
-    val workoutStartedAt: Long,
+    val elapsedMillis: Long,
 )
 internal enum class Page { HOME, PLAN, WORKOUT, PLANS, STATS, SETTINGS }
 

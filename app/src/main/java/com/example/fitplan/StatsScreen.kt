@@ -21,8 +21,10 @@ import java.util.Calendar
 @Composable
 internal fun StatsScreen(history: List<WorkoutHistoryEntry>, onHistory: () -> Unit, onSettings: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val weekCount = history.count { System.currentTimeMillis() - it.completedAt < 7L * 24 * 60 * 60 * 1000 }
-    val avg = if (history.isEmpty()) 0 else history.sumOf { it.durationMinutes } / history.size
+    val (weekStart, weekEnd) = currentWeekBounds()
+    val weekCount = history.count { it.completedAt in weekStart until weekEnd }
+    val timedWorkouts = history.filter { it.durationMinutes > 0 }
+    val avg = if (timedWorkouts.isEmpty()) 0 else timedWorkouts.sumOf { it.durationMinutes } / timedWorkouts.size
     Column(Modifier.fillMaxSize()) {
         AppHeader(onSettings = onSettings)
         LazyColumn(contentPadding = PaddingValues(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 20.dp)) {
@@ -35,7 +37,7 @@ internal fun StatsScreen(history: List<WorkoutHistoryEntry>, onHistory: () -> Un
                     MetricCard(Icons.Default.Schedule, formatHours(history.sumOf { it.durationMinutes }), "łączny czas", Modifier.weight(1f))
                 }
                 Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MetricCard(Icons.AutoMirrored.Filled.TrendingUp, "$weekCount", "w ostatnich 7 dniach", Modifier.weight(1f))
+                    MetricCard(Icons.AutoMirrored.Filled.TrendingUp, "$weekCount", "w tym tygodniu", Modifier.weight(1f))
                     MetricCard(Icons.Default.AvTimer, if (avg > 0) "$avg min" else "—", "średnio na trening", Modifier.weight(1f))
                 }
                 Card(Modifier.fillMaxWidth().padding(top = 14.dp), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = colors.surface)) {

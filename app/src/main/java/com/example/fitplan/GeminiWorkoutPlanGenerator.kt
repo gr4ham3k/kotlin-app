@@ -43,13 +43,14 @@ internal class GeminiWorkoutPlanGenerator {
         },
     )
 
-    suspend fun generate(description: String, goal: String, level: String, minutes: Int, units: String): Plan {
+    suspend fun generate(description: String, units: String): Plan {
         val prompt = """
             Ułóż bezpieczny, praktyczny plan treningowy w języku polskim.
             Zwróć wyłącznie JSON zgodny z podanym schematem.
-            Parametry: cel=$goal; poziom=$level; czas=$minutes minut; opis użytkownika="$description".
-            Przy wartościach wagi, odległości i wzrostu używaj systemu: $units.
-            Wygeneruj dokładnie 4 ćwiczenia dobrane do celu, poziomu, czasu i sprzętu opisanego przez użytkownika.
+            Opis użytkownika: "$description".
+            Dobierz cel, poziom i czas na podstawie opisu. Jeśli czas nie został podany, przyjmij 30 minut.
+            Przy wartościach wagi, odległości i wzrostu używaj systemu jednostek: $units.
+            Wygeneruj dokładnie 4 ćwiczenia dobrane do celu, poziomu, czasu i sprzętu z opisu.
             Dla każdego ćwiczenia podaj krótkie podsumowanie (maks. 10 słów), instrukcję techniczną (maks. 20 słów), 1–4 serie,
             powtórzenia albo czas trwania oraz odpoczynek 15–180 sekund.
             Nie dodawaj diagnoz medycznych ani porad dotyczących leczenia. Jeśli opis prosi o coś
@@ -72,7 +73,7 @@ internal class GeminiWorkoutPlanGenerator {
         }
         val text = response.text
             ?: throw IllegalStateException("Model nie zwrócił planu treningowego.")
-        return parsePlan(text, description, goal, level, minutes)
+        return parsePlan(text, description)
     }
 
     private fun Exception.isTransientModelError(): Boolean {
@@ -89,31 +90,38 @@ internal class GeminiWorkoutPlanGenerator {
         return false
     }
 
-    private fun parsePlan(raw: String, prompt: String, goal: String, level: String, minutes: Int): Plan {
+    private fun parsePlan(raw: String, prompt: String): Plan {
         val json = JSONObject(raw)
         val exercisesJson = json.getJSONArray("exercises")
         require(exercisesJson.length() == 4) { "AI zwróciło nieprawidłową liczbę ćwiczeń." }
 
         val exercises = (0 until exercisesJson.length()).map { index ->
             val item = exercisesJson.getJSONObject(index)
+            val name = item.getString("name").trim()
+            val detail = item.getString("summary").trim()
+            val reps = item.getString("reps").trim()
+            val instructions = item.getString("instructions").trim()
             val sets = item.getInt("sets")
             val rest = item.getInt("restSeconds")
-            require(sets in 1..5 && rest in 15..180) { "AI zwróciło nieprawidłowe parametry ćwiczenia." }
+            require(name.isNotBlank() && detail.isNotBlank() && reps.isNotBlank() && instructions.isNotBlank()) {
+                "AI zwróciło puste dane ćwiczenia. Spróbuj ponownie."
+            }
+            require(sets in 1..4 && rest in 15..180) { "AI zwróciło nieprawidłowe parametry ćwiczenia." }
             Exercise(
-                name = item.getString("name").take(80),
-                detail = item.getString("summary").take(180),
+                name = name.take(80),
+                detail = detail.take(180),
                 sets = sets,
-                reps = item.getString("reps").take(40),
+                reps = reps.take(40),
                 rest = rest,
-                description = item.getString("instructions").take(300),
+                description = instructions.take(300),
             )
         }
 
         return Plan(
             title = json.getString("title").take(80),
-            goal = json.optString("goal", goal).take(60),
-            level = json.optString("level", level).take(60),
-            minutes = json.optInt("minutes", minutes).coerceIn(10, 120),
+            goal = json.optString("goal").ifBlank { "Cel dopasowany do opisu" }.take(60),
+            level = json.optString("level").ifBlank { "Dopasowany do opisu" }.take(60),
+            minutes = json.optInt("minutes", 30).coerceIn(10, 120),
             prompt = prompt,
             exercises = exercises,
         )

@@ -70,7 +70,7 @@ internal fun HomeScreen(
         }
         item {
             Column(Modifier.padding(horizontal = 20.dp).padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ActionCard(Icons.Default.CalendarMonth, "Przeglądaj plan", "Zobacz harmonogram", onPlans)
+                ActionCard(Icons.Default.CalendarMonth, "Moje plany", "Plan i historia treningów", onPlans)
                 ActionCard(Icons.Default.PlayArrow, if (hasActiveSession) "Wznów trening" else "Rozpocznij trening", if (hasPlan) plan.title else "Trening całego ciała", onStart)
             }
         }

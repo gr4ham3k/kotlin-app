@@ -48,10 +48,17 @@ internal fun FitPlanApp(prefs: android.content.SharedPreferences) {
     var darkTheme by remember { mutableStateOf(prefs.getBoolean("darkTheme", true)) }
     var metric by remember { mutableStateOf(prefs.getBoolean("metric", true)) }
     var exerciseIndex by remember { mutableIntStateOf(if (canRestoreSession) restoredSession!!.exerciseIndex else 0) }
-    var completedSets by remember { mutableStateOf(if (canRestoreSession) restoredSession!!.completedSets else emptySet()) }
+    var completedSets by remember {
+        mutableStateOf(
+            if (canRestoreSession) {
+                restoredSession!!.completedSets.intersect(1..restoredPlan!!.exercises[restoredSession.exerciseIndex].sets)
+            } else emptySet()
+        )
+    }
     var timerSeconds by remember { mutableIntStateOf(if (canRestoreSession) restoredSession!!.timerSeconds else 0) }
     var timerRunning by remember { mutableStateOf(false) }
-    var workoutStartedAt by remember { mutableLongStateOf(if (canRestoreSession) restoredSession!!.workoutStartedAt else 0L) }
+    var elapsedBeforeCurrentSegment by remember { mutableLongStateOf(if (canRestoreSession) restoredSession!!.elapsedMillis else 0L) }
+    var workoutSegmentStartedAt by remember { mutableLongStateOf(0L) }
     var hasActiveSession by remember { mutableStateOf(canRestoreSession) }
     var generating by remember { mutableStateOf(false) }
     var generationError by remember { mutableStateOf<String?>(null) }
@@ -64,11 +71,25 @@ internal fun FitPlanApp(prefs: android.content.SharedPreferences) {
             if (timerSeconds == 0) { timerRunning = false; message = "Przerwa zakończona" }
         }
     }
-    LaunchedEffect(page, exerciseIndex, completedSets, timerSeconds, timerRunning, workoutStartedAt) {
-        if (page == Page.WORKOUT && workoutStartedAt > 0L) {
+    LaunchedEffect(page, exerciseIndex, completedSets, timerSeconds, timerRunning, elapsedBeforeCurrentSegment, workoutSegmentStartedAt) {
+        if (page == Page.WORKOUT) {
+            val elapsed = elapsedBeforeCurrentSegment +
+                if (workoutSegmentStartedAt > 0L) System.currentTimeMillis() - workoutSegmentStartedAt else 0L
             planRepository.saveWorkoutSession(
-                WorkoutSession(exerciseIndex, completedSets, timerSeconds, workoutStartedAt)
+                WorkoutSession(exerciseIndex, completedSets, timerSeconds, elapsed)
             )
+        }
+    }
+    LaunchedEffect(page) {
+        if (page == Page.WORKOUT) {
+            while (true) {
+                delay(15_000)
+                val elapsed = elapsedBeforeCurrentSegment +
+                    if (workoutSegmentStartedAt > 0L) System.currentTimeMillis() - workoutSegmentStartedAt else 0L
+                planRepository.saveWorkoutSession(
+                    WorkoutSession(exerciseIndex, completedSets, timerSeconds, elapsed)
+                )
+            }
         }
     }
     LaunchedEffect(message) { if (message.isNotBlank()) { delay(2400); message = "" } }
@@ -78,12 +99,14 @@ internal fun FitPlanApp(prefs: android.content.SharedPreferences) {
         completedSets = emptySet()
         timerSeconds = plan.exercises.firstOrNull()?.rest ?: 0
         timerRunning = false
-        workoutStartedAt = System.currentTimeMillis()
+        elapsedBeforeCurrentSegment = 0L
+        workoutSegmentStartedAt = System.currentTimeMillis()
         hasActiveSession = true
         page = Page.WORKOUT
     }
     val resumeWorkout = {
         timerRunning = false
+        if (workoutSegmentStartedAt == 0L) workoutSegmentStartedAt = System.currentTimeMillis()
         hasActiveSession = true
         page = Page.WORKOUT
     }
@@ -119,7 +142,7 @@ internal fun FitPlanApp(prefs: android.content.SharedPreferences) {
                                     try {
                                         check(FirebaseApp.getApps(context).isNotEmpty()) { "Skonfiguruj Firebase: dodaj app/google-services.json i włącz Firebase AI Logic. Instrukcja jest w README.md." }
                                         val unitDescription = if (metric) "metrycznego (kg, km, cm)" else "imperialnego (lb, mi, ft/in)"
-                                        val generated = generator.generate(prompt, "Sprawność i siła", "Początkujący", 30, unitDescription)
+                                        val generated = generator.generate(prompt, unitDescription)
                                         plan = generated; hasPlan = true; saved = false
                                         hasActiveSession = false
                                         planRepository.clearWorkoutSession()
@@ -163,7 +186,9 @@ internal fun FitPlanApp(prefs: android.content.SharedPreferences) {
                             }
                             else {
                                 val now = System.currentTimeMillis()
-                                val minutes = ((now - workoutStartedAt) / 60_000L).toInt().coerceAtLeast(1)
+                                val elapsed = elapsedBeforeCurrentSegment +
+                                    if (workoutSegmentStartedAt > 0L) now - workoutSegmentStartedAt else 0L
+                                val minutes = (elapsed / 60_000L).toInt().coerceAtLeast(1)
                                 history = history + WorkoutHistoryEntry(now, minutes, plan.title)
                                 planRepository.saveHistory(history)
                                 planRepository.clearWorkoutSession()
@@ -176,11 +201,23 @@ internal fun FitPlanApp(prefs: android.content.SharedPreferences) {
                         onPauseTimer = { timerRunning = false },
                         onExit = {
                             timerRunning = false
-                            planRepository.saveWorkoutSession(WorkoutSession(exerciseIndex, completedSets, timerSeconds, workoutStartedAt))
+                            elapsedBeforeCurrentSegment += if (workoutSegmentStartedAt > 0L) {
+                                System.currentTimeMillis() - workoutSegmentStartedAt
+                            } else 0L
+                            workoutSegmentStartedAt = 0L
+                            planRepository.saveWorkoutSession(WorkoutSession(exerciseIndex, completedSets, timerSeconds, elapsedBeforeCurrentSegment))
                             hasActiveSession = true
                             page = Page.PLAN
                         },
-                        onSettings = { timerRunning = false; page = Page.SETTINGS },
+                        onSettings = {
+                            timerRunning = false
+                            elapsedBeforeCurrentSegment += if (workoutSegmentStartedAt > 0L) {
+                                System.currentTimeMillis() - workoutSegmentStartedAt
+                            } else 0L
+                            workoutSegmentStartedAt = 0L
+                            planRepository.saveWorkoutSession(WorkoutSession(exerciseIndex, completedSets, timerSeconds, elapsedBeforeCurrentSegment))
+                            page = Page.SETTINGS
+                        },
                     ) else page = Page.HOME
                     Page.PLANS -> PlansScreen(
                         plan, hasPlan, saved, history, hasActiveSession,

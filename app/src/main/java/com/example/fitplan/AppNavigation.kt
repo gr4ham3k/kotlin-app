@@ -3,7 +3,7 @@ package com.example.fitplan
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Assignment
+import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.*
@@ -22,7 +22,7 @@ internal fun EmptyCard(text: String, modifier: Modifier = Modifier) {
 internal fun BottomNavigationBar(page: Page, onPage: (Page) -> Unit) {
     val colors = MaterialTheme.colorScheme
     NavigationBar(containerColor = colors.surface, tonalElevation = 4.dp) {
-        val items = listOf(Triple(Page.HOME, Icons.Default.Home, "Strona główna"), Triple(Page.PLANS, Icons.Default.Assignment, "Moje plany"), Triple(Page.STATS, Icons.Default.BarChart, "Statystyki"))
+        val items = listOf(Triple(Page.HOME, Icons.Default.Home, "Strona główna"), Triple(Page.PLANS, Icons.AutoMirrored.Filled.Assignment, "Moje plany"), Triple(Page.STATS, Icons.Default.BarChart, "Statystyki"))
         items.forEach { (target, icon, label) -> NavigationBarItem(
             selected = page == target, onClick = { onPage(target) },
             icon = { Icon(icon, contentDescription = label) }, label = { Text(label, fontSize = 10.sp, maxLines = 1) },

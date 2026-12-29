@@ -52,7 +52,7 @@ internal fun SettingsScreen(dark: Boolean, onDark: (Boolean) -> Unit, metric: Bo
             text = {
                 Text(
                     if (isAbout) "FitPlan  ·  wersja 1.0\nAplikacja do tworzenia i wykonywania planów treningowych z pomocą Gemini."
-                    else "Opis treningu jest wysyłany do Gemini przez Firebase AI Logic, aby utworzyć plan. Plan, historia i aktywna sesja są zapisywane lokalnie na tym urządzeniu."
+                    else "Opis treningu jest wysyłany do Gemini przez Firebase AI Logic, aby utworzyć plan. Opis, plan, historia i aktywna sesja są przechowywane w pamięci aplikacji na tym urządzeniu."
                 )
             },
             confirmButton = { TextButton(onClick = { dialog = null }) { Text("Zamknij") } },

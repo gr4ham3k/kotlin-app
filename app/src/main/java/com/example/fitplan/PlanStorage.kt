@@ -3,12 +3,27 @@ package com.example.fitplan
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
 internal fun todayLabel(): String = SimpleDateFormat("EEEE, d MMMM", Locale.forLanguageTag("pl-PL")).format(Date()).replaceFirstChar { it.uppercase() }
 internal fun formatMinutes(minutes: Int): String = when { minutes <= 0 -> "czas nieznany"; minutes < 60 -> "$minutes min"; else -> "${minutes / 60} h ${minutes % 60} min" }
 internal fun formatHours(minutes: Int): String = String.format(Locale.forLanguageTag("pl-PL"), "%.1f h", minutes / 60.0)
+
+internal fun currentWeekBounds(now: Long = System.currentTimeMillis()): Pair<Long, Long> {
+    val start = Calendar.getInstance().apply {
+        timeInMillis = now
+        firstDayOfWeek = Calendar.MONDAY
+        set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }
+    val end = (start.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, 7) }
+    return start.timeInMillis to end.timeInMillis
+}
 
 internal class WorkoutPlanRepository(private val preferences: android.content.SharedPreferences) {
     fun readPlan(): Plan? = try {
@@ -53,7 +68,11 @@ internal class WorkoutPlanRepository(private val preferences: android.content.Sh
             exerciseIndex = json.getInt("exerciseIndex").coerceAtLeast(0),
             completedSets = (0 until setsJson.length()).map { setsJson.getInt(it) }.toSet(),
             timerSeconds = json.getInt("timerSeconds").coerceAtLeast(0),
-            workoutStartedAt = json.getLong("workoutStartedAt").coerceAtLeast(0L),
+            elapsedMillis = if (json.has("elapsedMillis")) {
+                json.getLong("elapsedMillis").coerceAtLeast(0L)
+            } else {
+                (System.currentTimeMillis() - json.optLong("workoutStartedAt", System.currentTimeMillis())).coerceAtLeast(0L)
+            },
         )
     } catch (_: Exception) { null }
 
@@ -64,7 +83,7 @@ internal class WorkoutPlanRepository(private val preferences: android.content.Sh
             .put("exerciseIndex", session.exerciseIndex)
             .put("completedSets", sets)
             .put("timerSeconds", session.timerSeconds)
-            .put("workoutStartedAt", session.workoutStartedAt)
+            .put("elapsedMillis", session.elapsedMillis.coerceAtLeast(0L))
         preferences.edit().putString("activeWorkout", json.toString()).apply()
     }
 

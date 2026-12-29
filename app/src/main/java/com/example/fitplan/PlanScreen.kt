@@ -97,12 +97,12 @@ internal fun WorkoutScreen(exercise: Exercise, index: Int, total: Int, checked: 
                 Text("  Opuść trening")
             }
         }
-        Row(Modifier.fillMaxWidth().padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Ćwiczenie ${index + 1} z $total", Modifier.weight(1f), color = colors.onSurfaceVariant, fontSize = 13.sp)
-            Text("${(index * 100 / total)}%", color = colors.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Text("${((index + 1) * 100 / total)}%", color = colors.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
         }
-        LinearProgressIndicator(progress = { index / total.toFloat() }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), color = colors.primary, trackColor = colors.surfaceVariant)
-        Card(Modifier.fillMaxWidth().padding(top = 21.dp), shape = RoundedCornerShape(23.dp), colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant)) {
+        LinearProgressIndicator(progress = { (index + 1) / total.toFloat() }, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), color = colors.primary, trackColor = colors.surfaceVariant)
+        Card(Modifier.fillMaxWidth().padding(vertical = 13.dp), shape = RoundedCornerShape(23.dp), colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant)) {
             Column(Modifier.padding(19.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.Verified, null, tint = colors.primary, modifier = Modifier.size(16.dp)); Text("  WSKAZÓWKA TECHNICZNA", color = colors.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp) }
                 Text("ĆWICZENIE ${"%02d".format(index + 1)}", Modifier.padding(top = 18.dp), color = colors.onSurfaceVariant, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)

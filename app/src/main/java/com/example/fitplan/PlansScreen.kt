@@ -28,9 +28,9 @@ internal fun PlansScreen(plan: Plan, hasPlan: Boolean, saved: Boolean, history: 
         AppHeader(onSettings = onSettings)
         LazyColumn(contentPadding = PaddingValues(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 20.dp)) {
             item {
-                Text("TWÓJ HARMONOGRAM", color = colors.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                Text("AKTYWNOŚĆ TYGODNIOWA", color = colors.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                 Text("Moje plany", Modifier.padding(top = 5.dp), color = colors.onBackground, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-                Text("Zapisane treningi i Twoja aktywność", Modifier.padding(top = 4.dp, bottom = 17.dp), color = colors.onSurfaceVariant, fontSize = 13.sp)
+                Text("Twój aktywny plan i ukończone treningi", Modifier.padding(top = 4.dp, bottom = 17.dp), color = colors.onSurfaceVariant, fontSize = 13.sp)
                 if (hasPlan) {
                     Card(shape = RoundedCornerShape(21.dp), colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant)) {
                         Column(Modifier.padding(17.dp)) {

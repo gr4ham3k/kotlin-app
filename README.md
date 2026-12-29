@@ -69,7 +69,7 @@ Do testów przez Android Studio wygodniej użyć przycisku **Run** — Logcat je
 
 ## Co robi generator
 
-Aplikacja wysyła do Gemini opis treningu, wybrany cel, poziom i czas. Model zwraca plan po polsku jako JSON. Aplikacja sprawdza liczbę ćwiczeń, serii i długość przerw, a dopiero potem pokazuje wynik. Jeśli odpowiedź jest niepoprawna albo Firebase nie jest skonfigurowany, ekran wyświetla błąd zamiast udawać, że plan został wygenerowany.
+Aplikacja wysyła do Gemini opis treningu i ustawiony system jednostek. Model dobiera cel, poziom i czas do opisu, a plan zwraca po polsku jako JSON. Aplikacja sprawdza liczbę ćwiczeń, serie i długość przerw, a dopiero potem pokazuje wynik. Jeśli odpowiedź jest niepoprawna albo Firebase nie jest skonfigurowany, ekran wyświetla błąd zamiast udawać, że plan został wygenerowany.
 
 W ustawieniach można zmienić motyw oraz jednostki używane przy generowaniu nowych planów. Aplikacja nie pokazuje przełączników przypomnień, bo nie ma jeszcze harmonogramu powiadomień.
 
@@ -83,7 +83,7 @@ Opis żądania treningowego jest przesyłany do usługi Gemini w celu wygenerowa
 - `app/src/main/java/com/example/fitplan/FitPlanApp.kt` — stan ekranów, nawigacja, timer i obsługa generowania.
 - `app/src/main/java/com/example/fitplan/HomeScreen.kt` — ekran główny i formularz planera AI.
 - `app/src/main/java/com/example/fitplan/PlanScreen.kt` — podgląd planu i ekran wykonywania treningu.
-- `app/src/main/java/com/example/fitplan/PlansScreen.kt` — harmonogram tygodnia i historia treningów.
+- `app/src/main/java/com/example/fitplan/PlansScreen.kt` — aktywny plan, tygodniowa aktywność i historia treningów.
 - `app/src/main/java/com/example/fitplan/StatsScreen.kt` — statystyki i wykres aktywności.
 - `app/src/main/java/com/example/fitplan/SettingsScreen.kt` — ustawienia aplikacji.
 - `app/src/main/java/com/example/fitplan/CommonComponents.kt` i `AppNavigation.kt` — współdzielone komponenty i dolna nawigacja.
