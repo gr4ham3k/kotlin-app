@@ -11,18 +11,49 @@ internal fun todayLabel(): String = SimpleDateFormat("EEEE, d MMMM", Locale.forL
 internal fun formatMinutes(minutes: Int): String = when { minutes <= 0 -> "czas nieznany"; minutes < 60 -> "$minutes min"; else -> "${minutes / 60} h ${minutes % 60} min" }
 internal fun formatHours(minutes: Int): String = String.format(Locale.forLanguageTag("pl-PL"), "%.1f h", minutes / 60.0)
 
-internal fun currentWeekBounds(now: Long = System.currentTimeMillis()): Pair<Long, Long> {
-    val start = Calendar.getInstance().apply {
-        timeInMillis = now
-        firstDayOfWeek = Calendar.MONDAY
-        set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
-        set(Calendar.HOUR_OF_DAY, 0)
-        set(Calendar.MINUTE, 0)
-        set(Calendar.SECOND, 0)
-        set(Calendar.MILLISECOND, 0)
+internal fun weekStartFor(timestamp: Long): Long = Calendar.getInstance().apply {
+    timeInMillis = timestamp
+    firstDayOfWeek = Calendar.MONDAY
+    set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
+    set(Calendar.HOUR_OF_DAY, 0)
+    set(Calendar.MINUTE, 0)
+    set(Calendar.SECOND, 0)
+    set(Calendar.MILLISECOND, 0)
+}.timeInMillis
+
+internal fun weekBoundsFor(weekStart: Long): Pair<Long, Long> {
+    val start = weekStartFor(weekStart)
+    val end = Calendar.getInstance().apply { timeInMillis = start; add(Calendar.DAY_OF_MONTH, 7) }
+    return start to end.timeInMillis
+}
+
+internal fun currentWeekBounds(now: Long = System.currentTimeMillis()): Pair<Long, Long> = weekBoundsFor(weekStartFor(now))
+
+internal fun shiftWeekStart(weekStart: Long, numberOfWeeks: Int): Long = Calendar.getInstance().apply {
+    timeInMillis = weekStartFor(weekStart)
+    add(Calendar.DAY_OF_MONTH, numberOfWeeks * 7)
+}.timeInMillis
+
+internal fun dailyWorkoutCounts(history: List<WorkoutHistoryEntry>, weekStart: Long): List<Int> = (0..6).map { dayIndex ->
+    val dayStart = Calendar.getInstance().apply { timeInMillis = weekStart; add(Calendar.DAY_OF_MONTH, dayIndex) }.timeInMillis
+    val dayEnd = Calendar.getInstance().apply { timeInMillis = weekStart; add(Calendar.DAY_OF_MONTH, dayIndex + 1) }.timeInMillis
+    history.count { it.completedAt in dayStart until dayEnd }
+}
+
+internal fun weekRangeLabel(weekStart: Long): String {
+    val startCalendar = Calendar.getInstance().apply { timeInMillis = weekStartFor(weekStart) }
+    val start = startCalendar.time
+    val endCalendar = (startCalendar.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, 6) }
+    val end = endCalendar.time
+    val locale = Locale.forLanguageTag("pl-PL")
+    val sameMonth = startCalendar.get(Calendar.MONTH) == endCalendar.get(Calendar.MONTH) &&
+        startCalendar.get(Calendar.YEAR) == endCalendar.get(Calendar.YEAR)
+    val sameYear = startCalendar.get(Calendar.YEAR) == endCalendar.get(Calendar.YEAR)
+    return when {
+        sameMonth -> "${SimpleDateFormat("d", locale).format(start)}–${SimpleDateFormat("d MMM yyyy", locale).format(end)}"
+        sameYear -> "${SimpleDateFormat("d MMM", locale).format(start)}–${SimpleDateFormat("d MMM yyyy", locale).format(end)}"
+        else -> "${SimpleDateFormat("d MMM yyyy", locale).format(start)}–${SimpleDateFormat("d MMM yyyy", locale).format(end)}"
     }
-    val end = (start.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, 7) }
-    return start.timeInMillis to end.timeInMillis
 }
 
 internal fun historyDayStart(timestamp: Long): Long = Calendar.getInstance().apply {

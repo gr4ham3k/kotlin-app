@@ -48,4 +48,25 @@ class ExampleUnitTest {
         assertEquals(recent.completedAt, groups.first().second.first().completedAt)
         assertTrue(groups.first().first > groups.last().first)
     }
+
+    @Test
+    fun weekNavigationAndDailyCountsUseMondayThroughSunday() {
+        val thursday = Calendar.getInstance().apply {
+            set(2026, Calendar.JANUARY, 8, 12, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val monday = weekStartFor(thursday.timeInMillis)
+        val nextWeek = shiftWeekStart(monday, 1)
+        val mondayCalendar = Calendar.getInstance().apply { timeInMillis = monday }
+        val entries = listOf(
+            WorkoutHistoryEntry(monday + 60 * 60 * 1000L, 30, "FBW"),
+            WorkoutHistoryEntry(monday + 3 * 24 * 60 * 60 * 1000L, 25, "Cardio"),
+            WorkoutHistoryEntry(monday + 3 * 24 * 60 * 60 * 1000L + 60 * 60 * 1000L, 35, "Siła"),
+        )
+
+        assertEquals(Calendar.MONDAY, mondayCalendar.get(Calendar.DAY_OF_WEEK))
+        assertEquals(monday, weekBoundsFor(monday).first)
+        assertTrue(nextWeek > monday)
+        assertEquals(listOf(1, 0, 0, 2, 0, 0, 0), dailyWorkoutCounts(entries, monday))
+    }
 }

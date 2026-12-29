@@ -45,6 +45,7 @@ internal fun FitPlanApp(prefs: android.content.SharedPreferences) {
     var hasPlan by remember { mutableStateOf(restoredPlan != null) }
     var saved by remember { mutableStateOf(prefs.getBoolean("saved", false) && restoredPlan != null) }
     var history by remember { mutableStateOf(planRepository.readHistory()) }
+    var selectedWeekStart by remember { mutableLongStateOf(currentWeekBounds().first) }
     var selectedHistoryEntry by remember { mutableStateOf<WorkoutHistoryEntry?>(null) }
     var historyDetailOrigin by remember { mutableStateOf(Page.PLANS) }
     var darkTheme by remember { mutableStateOf(prefs.getBoolean("darkTheme", true)) }
@@ -70,6 +71,9 @@ internal fun FitPlanApp(prefs: android.content.SharedPreferences) {
         selectedHistoryEntry = entry
         historyDetailOrigin = page
         page = Page.HISTORY_DETAIL
+    }
+    val changeSelectedWeek: (Int) -> Unit = { offset ->
+        selectedWeekStart = shiftWeekStart(selectedWeekStart, offset).coerceAtMost(currentWeekBounds().first)
     }
 
     LaunchedEffect(timerRunning, timerSeconds) {
@@ -230,6 +234,8 @@ internal fun FitPlanApp(prefs: android.content.SharedPreferences) {
                     ) else page = Page.HOME
                     Page.PLANS -> PlansScreen(
                         plan, hasPlan, saved, history, hasActiveSession,
+                        selectedWeekStart = selectedWeekStart,
+                        onWeekChange = changeSelectedWeek,
                         onSettings = { page = Page.SETTINGS },
                         onOpenPlan = { if (hasPlan) page = Page.PLAN else page = Page.HOME },
                         onStart = { if (hasPlan) { if (hasActiveSession) resumeWorkout() else startNewWorkout() } else page = Page.HOME },
@@ -238,6 +244,8 @@ internal fun FitPlanApp(prefs: android.content.SharedPreferences) {
                     )
                     Page.STATS -> StatsScreen(
                         history,
+                        selectedWeekStart = selectedWeekStart,
+                        onWeekChange = changeSelectedWeek,
                         onHistory = { page = Page.PLANS },
                         onOpenHistory = openHistoryEntry,
                         onSettings = { page = Page.SETTINGS },

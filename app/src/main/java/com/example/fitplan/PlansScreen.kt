@@ -24,7 +24,7 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-internal fun PlansScreen(plan: Plan, hasPlan: Boolean, saved: Boolean, history: List<WorkoutHistoryEntry>, hasActiveSession: Boolean, onSettings: () -> Unit, onOpenPlan: () -> Unit, onStart: () -> Unit, onCreate: () -> Unit, onOpenHistory: (WorkoutHistoryEntry) -> Unit) {
+internal fun PlansScreen(plan: Plan, hasPlan: Boolean, saved: Boolean, history: List<WorkoutHistoryEntry>, hasActiveSession: Boolean, selectedWeekStart: Long, onWeekChange: (Int) -> Unit, onSettings: () -> Unit, onOpenPlan: () -> Unit, onStart: () -> Unit, onCreate: () -> Unit, onOpenHistory: (WorkoutHistoryEntry) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val groupedHistory = remember(history) { groupHistoryByDay(history) }
     Column(Modifier.fillMaxSize()) {
@@ -46,12 +46,13 @@ internal fun PlansScreen(plan: Plan, hasPlan: Boolean, saved: Boolean, history: 
                             }
                         }
                     }
-                    Text("TEN TYDZIEŃ", Modifier.padding(top = 23.dp, bottom = 9.dp), color = colors.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-                    WeekStrip(history)
                 } else {
                     EmptyCard("Wygeneruj swój pierwszy plan, a pojawi się tutaj razem z tygodniowym podsumowaniem.")
                     Button(onClick = onCreate, modifier = Modifier.fillMaxWidth().padding(top = 11.dp), shape = RoundedCornerShape(13.dp)) { Icon(Icons.Default.Add, null); Text("  Utwórz nowy plan") }
                 }
+                Text("AKTYWNOŚĆ Z WYBRANEGO TYGODNIA", Modifier.padding(top = 22.dp, bottom = 4.dp), color = colors.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                WeekSelector(selectedWeekStart, onWeekChange)
+                WeekStrip(history, selectedWeekStart)
                 SectionHeading("Historia treningów", "${history.size}", modifier = Modifier.padding(top = 22.dp, bottom = 10.dp))
             }
             if (history.isEmpty()) item { EmptyCard("Po ukończeniu treningu zapiszesz go w historii.") }
@@ -78,16 +79,32 @@ internal fun PlansScreen(plan: Plan, hasPlan: Boolean, saved: Boolean, history: 
 }
 
 @Composable
-internal fun WeekStrip(history: List<WorkoutHistoryEntry>) {
+internal fun WeekSelector(weekStart: Long, onWeekChange: (Int) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val today = Calendar.getInstance()
-    val start = (today.clone() as Calendar).apply { firstDayOfWeek = Calendar.MONDAY; set(Calendar.DAY_OF_WEEK, Calendar.MONDAY) }
+    val isCurrentWeek = weekStart >= currentWeekBounds().first
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        IconButton(onClick = { onWeekChange(-1) }) {
+            Icon(Icons.Default.ChevronLeft, "Poprzedni tydzień", tint = colors.primary)
+        }
+        Text(weekRangeLabel(weekStart), color = colors.onSurface, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        IconButton(onClick = { onWeekChange(1) }, enabled = !isCurrentWeek) {
+            Icon(Icons.Default.ChevronRight, "Następny tydzień", tint = if (isCurrentWeek) colors.outline else colors.primary)
+        }
+    }
+}
+
+@Composable
+internal fun WeekStrip(history: List<WorkoutHistoryEntry>, weekStart: Long) {
+    val colors = MaterialTheme.colorScheme
+    val start = Calendar.getInstance().apply { timeInMillis = weekStart }
+    val todayStart = historyDayStart(System.currentTimeMillis())
     val dayLabels = listOf("Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd")
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         dayLabels.forEachIndexed { index, label ->
             val day = (start.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, index) }
-            val isToday = day.get(Calendar.DAY_OF_YEAR) == today.get(Calendar.DAY_OF_YEAR) && day.get(Calendar.YEAR) == today.get(Calendar.YEAR)
-            val hasWorkout = history.any { entry -> val c = Calendar.getInstance().apply { timeInMillis = entry.completedAt }; c.get(Calendar.YEAR) == day.get(Calendar.YEAR) && c.get(Calendar.DAY_OF_YEAR) == day.get(Calendar.DAY_OF_YEAR) }
+            val dayStart = historyDayStart(day.timeInMillis)
+            val isToday = dayStart == todayStart
+            val hasWorkout = history.any { entry -> historyDayStart(entry.completedAt) == dayStart }
             Column(Modifier.weight(1f).clip(RoundedCornerShape(13.dp)).background(if (isToday) colors.primaryContainer else colors.surface).padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(label, color = colors.onSurfaceVariant, fontSize = 10.sp)
                 Text("${day.get(Calendar.DAY_OF_MONTH)}", Modifier.padding(top = 4.dp), color = if (isToday) colors.onPrimaryContainer else colors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Bold)
