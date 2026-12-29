@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-internal fun PlanScreen(plan: Plan, saved: Boolean, hasActiveSession: Boolean, onBack: () -> Unit, onSettings: () -> Unit, onSave: () -> Unit, onStart: () -> Unit) {
+internal fun PlanScreen(plan: Plan, saved: Boolean, hasActiveSession: Boolean, onBack: () -> Unit, onSettings: () -> Unit, onSave: () -> Unit, onEditPrompt: () -> Unit, onStart: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize()) {
         AppHeader(onBack = onBack, onSettings = onSettings)
@@ -52,6 +52,14 @@ internal fun PlanScreen(plan: Plan, saved: Boolean, hasActiveSession: Boolean, o
                 SectionHeading("Plan ćwiczeń", exerciseCountLabel(plan.exercises.size))
             }
             itemsIndexed(plan.exercises) { index, exercise -> ExercisePlanCard(index, exercise) }
+        }
+        OutlinedButton(
+            onClick = onEditPrompt,
+            modifier = Modifier.fillMaxWidth().padding(start = 20.dp, top = 5.dp, end = 20.dp).height(46.dp),
+            shape = RoundedCornerShape(15.dp),
+        ) {
+            Icon(Icons.Default.Edit, null, modifier = Modifier.size(18.dp))
+            Text("  Zmień opis i wygeneruj ponownie")
         }
         Button(onClick = onStart, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp).height(54.dp), shape = RoundedCornerShape(16.dp)) { Icon(Icons.Default.PlayArrow, null); Text(if (hasActiveSession) "  Wznów trening" else "  Rozpocznij trening", fontWeight = FontWeight.Bold) }
     }

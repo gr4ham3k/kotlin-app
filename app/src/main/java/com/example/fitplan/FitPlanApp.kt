@@ -159,6 +159,7 @@ internal fun FitPlanApp(prefs: android.content.SharedPreferences) {
                     Page.PLAN -> PlanScreen(
                         plan, saved, hasActiveSession, onBack = { page = Page.HOME },
                         onSave = { saved = !saved; prefs.edit().putBoolean("saved", saved).apply(); message = if (saved) "Plan zapisany" else "Plan usunięty z zapisanych" },
+                        onEditPrompt = { page = Page.HOME },
                         onSettings = { page = Page.SETTINGS },
                         onStart = { if (hasActiveSession) resumeWorkout() else startNewWorkout() },
                     )
