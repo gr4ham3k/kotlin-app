@@ -64,14 +64,22 @@ internal fun WeeklyChart(history: List<WorkoutHistoryEntry>, weekStart: Long, mo
     val labels = listOf("Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd")
     val dailyCounts = dailyWorkoutCounts(history, weekStart)
     val scale = dailyCounts.maxOrNull()?.coerceAtLeast(1) ?: 1
-    Row(modifier, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-        labels.forEachIndexed { index, label ->
-            val count = dailyCounts[index]
-            Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
-                if (count > 0) Text("$count", color = colors.onSurfaceVariant, fontSize = 9.sp)
-                val height = if (count == 0) 0.05f else (count / scale.toFloat()).coerceAtLeast(0.12f)
-                Box(Modifier.padding(top = 3.dp).width(17.dp).fillMaxHeight(height).clip(RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp)).background(if (count > 0) colors.primary else colors.surfaceVariant))
-                Text(label, Modifier.padding(top = 5.dp), color = colors.onSurfaceVariant, fontSize = 9.sp)
+    Column(modifier) {
+        Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+            dailyCounts.forEachIndexed { index, count ->
+                Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
+                    if (count > 0) Text("$count", Modifier.height(12.dp), color = colors.onSurfaceVariant, fontSize = 9.sp)
+                    else Spacer(Modifier.height(12.dp))
+                    Box(Modifier.padding(top = 3.dp).width(18.dp).height(72.dp), contentAlignment = Alignment.BottomCenter) {
+                        val height = if (count == 0) 4.dp else 72.dp * (count / scale.toFloat()).coerceAtLeast(0.12f)
+                        Box(Modifier.width(18.dp).height(height).clip(RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp)).background(if (count > 0) colors.primary else colors.surfaceVariant))
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().height(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            labels.forEach { label ->
+                Text(label, Modifier.weight(1f), color = colors.onSurfaceVariant, fontSize = 9.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
     }

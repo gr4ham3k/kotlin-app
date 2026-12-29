@@ -69,4 +69,20 @@ class ExampleUnitTest {
         assertTrue(nextWeek > monday)
         assertEquals(listOf(1, 0, 0, 2, 0, 0, 0), dailyWorkoutCounts(entries, monday))
     }
+
+    @Test
+    fun selectedCalendarDayFiltersHistoryToThatDate() {
+        val today = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 10)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val first = WorkoutHistoryEntry(today.timeInMillis, 25, "FBW")
+        val second = WorkoutHistoryEntry(today.timeInMillis + 60 * 60 * 1000L, 30, "Cardio")
+        val otherDay = (today.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -1) }.timeInMillis
+        val history = listOf(first, WorkoutHistoryEntry(otherDay, 20, "Siła"), second)
+
+        assertEquals(listOf(first, second), historyForDay(history, historyDayStart(today.timeInMillis)))
+    }
 }

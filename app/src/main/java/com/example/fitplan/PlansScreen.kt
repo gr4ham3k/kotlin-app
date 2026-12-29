@@ -26,7 +26,11 @@ import java.util.Locale
 @Composable
 internal fun PlansScreen(plan: Plan, hasPlan: Boolean, saved: Boolean, history: List<WorkoutHistoryEntry>, hasActiveSession: Boolean, selectedWeekStart: Long, onWeekChange: (Int) -> Unit, onSettings: () -> Unit, onOpenPlan: () -> Unit, onStart: () -> Unit, onCreate: () -> Unit, onOpenHistory: (WorkoutHistoryEntry) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val groupedHistory = remember(history) { groupHistoryByDay(history) }
+    var selectedDayStart by remember { mutableStateOf<Long?>(null) }
+    val visibleHistory = remember(history, selectedDayStart) {
+        selectedDayStart?.let { day -> historyForDay(history, day) } ?: history
+    }
+    val groupedHistory = remember(visibleHistory) { groupHistoryByDay(visibleHistory) }
     Column(Modifier.fillMaxSize()) {
         AppHeader(onSettings = onSettings)
         LazyColumn(contentPadding = PaddingValues(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 20.dp)) {
@@ -51,11 +55,27 @@ internal fun PlansScreen(plan: Plan, hasPlan: Boolean, saved: Boolean, history: 
                     Button(onClick = onCreate, modifier = Modifier.fillMaxWidth().padding(top = 11.dp), shape = RoundedCornerShape(13.dp)) { Icon(Icons.Default.Add, null); Text("  Utwórz nowy plan") }
                 }
                 Text("AKTYWNOŚĆ Z WYBRANEGO TYGODNIA", Modifier.padding(top = 22.dp, bottom = 4.dp), color = colors.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-                WeekSelector(selectedWeekStart, onWeekChange)
-                WeekStrip(history, selectedWeekStart)
-                SectionHeading("Historia treningów", "${history.size}", modifier = Modifier.padding(top = 22.dp, bottom = 10.dp))
+                WeekSelector(selectedWeekStart) { offset ->
+                    selectedDayStart = null
+                    onWeekChange(offset)
+                }
+                WeekStrip(history, selectedWeekStart, selectedDayStart) { day ->
+                    selectedDayStart = day
+                }
+                if (selectedDayStart == null) {
+                    SectionHeading("Historia treningów", "${visibleHistory.size}", modifier = Modifier.padding(top = 22.dp, bottom = 10.dp))
+                } else {
+                    SectionHeading(
+                        historyDayLabel(selectedDayStart!!),
+                        "Cała historia",
+                        onAction = { selectedDayStart = null },
+                        modifier = Modifier.padding(top = 22.dp, bottom = 10.dp),
+                    )
+                }
             }
-            if (history.isEmpty()) item { EmptyCard("Po ukończeniu treningu zapiszesz go w historii.") }
+            if (visibleHistory.isEmpty()) item {
+                EmptyCard(if (selectedDayStart == null) "Po ukończeniu treningu zapiszesz go w historii." else "Nie ma ukończonych treningów w tym dniu.")
+            }
             groupedHistory.forEach { (dayStart, entries) ->
                 item(key = "history-day-$dayStart") {
                     Text(
@@ -94,7 +114,7 @@ internal fun WeekSelector(weekStart: Long, onWeekChange: (Int) -> Unit) {
 }
 
 @Composable
-internal fun WeekStrip(history: List<WorkoutHistoryEntry>, weekStart: Long) {
+internal fun WeekStrip(history: List<WorkoutHistoryEntry>, weekStart: Long, selectedDayStart: Long?, onSelectDay: (Long?) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val start = Calendar.getInstance().apply { timeInMillis = weekStart }
     val todayStart = historyDayStart(System.currentTimeMillis())
@@ -104,11 +124,23 @@ internal fun WeekStrip(history: List<WorkoutHistoryEntry>, weekStart: Long) {
             val day = (start.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, index) }
             val dayStart = historyDayStart(day.timeInMillis)
             val isToday = dayStart == todayStart
-            val hasWorkout = history.any { entry -> historyDayStart(entry.completedAt) == dayStart }
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(13.dp)).background(if (isToday) colors.primaryContainer else colors.surface).padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(label, color = colors.onSurfaceVariant, fontSize = 10.sp)
-                Text("${day.get(Calendar.DAY_OF_MONTH)}", Modifier.padding(top = 4.dp), color = if (isToday) colors.onPrimaryContainer else colors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                Icon(if (hasWorkout) Icons.Default.CheckCircle else Icons.Default.Circle, null, Modifier.padding(top = 5.dp).size(10.dp), tint = if (hasWorkout) colors.primary else colors.outline)
+            val workoutCount = history.count { entry -> historyDayStart(entry.completedAt) == dayStart }
+            val isSelected = selectedDayStart == dayStart
+            val dayColor = if (isSelected || isToday) colors.primaryContainer else colors.surface
+            val textColor = if (isSelected || isToday) colors.onPrimaryContainer else colors.onSurface
+            Column(
+                Modifier.weight(1f).clip(RoundedCornerShape(13.dp)).background(dayColor)
+                    .clickable { onSelectDay(if (isSelected) null else dayStart) }
+                    .padding(vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(label, color = if (isSelected || isToday) colors.onPrimaryContainer else colors.onSurfaceVariant, fontSize = 10.sp)
+                Text("${day.get(Calendar.DAY_OF_MONTH)}", Modifier.padding(top = 4.dp), color = textColor, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                if (workoutCount > 0) {
+                    Text("$workoutCount", Modifier.padding(top = 3.dp), color = if (isSelected || isToday) colors.onPrimaryContainer else colors.primary, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                } else {
+                    Icon(Icons.Default.Circle, null, Modifier.padding(top = 5.dp).size(7.dp), tint = colors.outline)
+                }
             }
         }
     }

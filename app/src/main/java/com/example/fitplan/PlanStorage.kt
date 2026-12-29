@@ -64,6 +64,9 @@ internal fun historyDayStart(timestamp: Long): Long = Calendar.getInstance().app
     set(Calendar.MILLISECOND, 0)
 }.timeInMillis
 
+internal fun historyForDay(history: List<WorkoutHistoryEntry>, dayStart: Long): List<WorkoutHistoryEntry> =
+    history.filter { historyDayStart(it.completedAt) == dayStart }
+
 internal fun groupHistoryByDay(history: List<WorkoutHistoryEntry>): List<Pair<Long, List<WorkoutHistoryEntry>>> =
     history.sortedByDescending { it.completedAt }
         .groupBy { historyDayStart(it.completedAt) }
