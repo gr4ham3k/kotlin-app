@@ -302,7 +302,10 @@ internal fun FitPlanApp(prefs: android.content.SharedPreferences) {
                                     planRepository.clearWorkoutSession()
                                     exerciseIndex = 0
                                     completedSets = emptySet()
-                                    timerSeconds = historicalPlan.exercises.firstOrNull()?.rest ?: 0
+                                    completedSetsByExercise = emptyMap()
+                                    val firstExerciseRest = historicalPlan.exercises.firstOrNull()?.rest ?: 0
+                                    timerSeconds = firstExerciseRest
+                                    timerSecondsByExercise = if (historicalPlan.exercises.isEmpty()) emptyMap() else mapOf(0 to firstExerciseRest)
                                     timerRunning = false
                                     elapsedBeforeCurrentSegment = 0L
                                     workoutSegmentStartedAt = System.currentTimeMillis()
